@@ -1,21 +1,7 @@
 import { STORIES, type Story } from './stories';
+import { getDailyQuranSchedule, type DailyQuranJourneyId } from './quranSchedule';
 
-const JOURNEY_STORY_IDS = [
-  'adam',
-  'nuh',
-  'ibrahim',
-  'yusuf',
-  'musa',
-  'muhammad',
-  'abu-bakr',
-  'umar',
-  'people-of-the-cave',
-  'ashab-al-ukhdud',
-  'dajjal',
-  'yajuj-majuj',
-] as const;
-
-const REFLECTIONS: Record<(typeof JOURNEY_STORY_IDS)[number], string> = {
+const REFLECTIONS: Record<DailyQuranJourneyId, string> = {
   adam: 'Adam’s story pairs a human mistake with sincere repentance. A wrong turn need not be your final direction; return to Allah and take the next right step.',
   nuh: 'Nuh called his people with patience over many years, but guidance is not ours to control. Keep doing good with care and leave the outcome to Allah.',
   ibrahim: 'Ibrahim questioned what could not bring lasting guidance and turned toward the Creator. Let revelation help you examine what you rely on.',
@@ -30,13 +16,8 @@ const REFLECTIONS: Record<(typeof JOURNEY_STORY_IDS)[number], string> = {
   'yajuj-majuj': 'The Qur’an tells of a barrier, an appointed release, and Allah’s promise, but does not name a modern location or date. Faith is strengthened by restraint as well as certainty.',
 };
 
-function dayIndex(date: Date): number {
-  const utcDay = Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 86_400_000);
-  return ((utcDay % JOURNEY_STORY_IDS.length) + JOURNEY_STORY_IDS.length) % JOURNEY_STORY_IDS.length;
-}
-
 export function getDailyQuranJourney(date = new Date()): { story: Story; reflection: string } {
-  const id = JOURNEY_STORY_IDS[dayIndex(date)];
+  const id = getDailyQuranSchedule(date).journeyId;
   const story = STORIES.find((entry) => entry.id === id);
   if (!story) throw new Error(`Daily Quran journey story "${id}" is missing from the story archive.`);
   return { story, reflection: REFLECTIONS[id] };

@@ -72,6 +72,7 @@ import { getQuoteOfTheDay } from './src/domain/islamicQuotes';
 import { STORIES } from './src/domain/stories';
 import { resetPostSalahCounts } from './src/domain/tasbeeh';
 import { getDailyVerse, type DailyVerse } from './src/services/dailyVerse';
+import { confirmOpenFurqan } from './src/services/openFurqan';
 import { searchRafiqOnline, type RafiqOnlineAnswer } from './src/services/rafiq';
 import {
   readSyncState,
@@ -778,8 +779,10 @@ export default function App() {
     }
   };
 
-  const openFurqan = async () => {
-    await openSupportLink(furqanBaseUrl);
+  const openFurqan = () => {
+    confirmOpenFurqan(furqanBaseUrl, (error) => {
+      setNotice(friendlyError(error, 'Furqan could not be opened on this device.'));
+    });
   };
 
   const toggleChecklistItem = (itemId: string) => {
@@ -1175,7 +1178,7 @@ export default function App() {
               <View style={styles.sectionHeading}>
                 <View>
                   <Text style={styles.sectionTitle}>Today’s QHD reminder</Text>
-                  <Text style={styles.sectionCaption}>{dailyQhd.theme.title} · seven-day theme rotation</Text>
+                  <Text style={styles.sectionCaption}>{dailyQhd.theme.title} · UTC Quran schedule</Text>
                 </View>
               </View>
               <View style={styles.qhdPhotoCard}>
@@ -1194,7 +1197,10 @@ export default function App() {
                     disabled={!dailyVerse}
                     onPress={() => {
                       if (dailyVerse) {
-                        void openSupportLink(`${furqanBaseUrl}/surah/${dailyVerse.surahNumber}?ayah=${dailyVerse.ayahNumber}`);
+                        confirmOpenFurqan(
+                          `${furqanBaseUrl}/surah/${dailyVerse.surahNumber}?ayah=${dailyVerse.ayahNumber}`,
+                          (error) => setNotice(friendlyError(error, 'Furqan could not be opened on this device.')),
+                        );
                       }
                     }}
                     style={styles.qhdVerse}
@@ -1208,7 +1214,7 @@ export default function App() {
                       </>
                     ) : (
                       <>
-                        <Text style={styles.photoCardBody}>{dailyVerseError || 'Loading today’s shared verse…'}</Text>
+                        <Text style={styles.photoCardBody}>{dailyVerseError || 'Loading today’s scheduled verse…'}</Text>
                         {dailyVerseError ? (
                           <Pressable accessibilityRole="button" onPress={() => void refreshDailyVerse(true)} style={styles.retryVerseButton}>
                             <Text style={styles.photoCardLink}>Try again</Text>
@@ -1283,7 +1289,7 @@ export default function App() {
               <View style={styles.sectionHeading}>
                 <View>
                   <Text style={styles.sectionTitle}>A daily Quran journey</Text>
-                  <Text style={styles.sectionCaption}>Shared with Furqan · story, related verses, and reflection</Text>
+                  <Text style={styles.sectionCaption}>Today’s story, related verses, and reflection</Text>
                 </View>
               </View>
               <View style={styles.quotePhotoCard}>
@@ -1294,7 +1300,7 @@ export default function App() {
                 />
                 <View style={styles.qhdPhotoScrim} />
                 <View style={styles.qhdPhotoContent}>
-                  <Text style={styles.photoCardEyebrow}>DAILY QUR’AN JOURNEY · SHARED WITH FURQAN</Text>
+                  <Text style={styles.photoCardEyebrow}>DAILY QUR’AN JOURNEY</Text>
                   <Text style={styles.photoCardTitle}>The story of {dailyJourney.story.title}</Text>
                   <Text style={styles.photoCardBody}>Read related Qur’an passages in Furqan, the long story here, then pause for a short reflection.</Text>
                   <View style={styles.choiceRow}>
@@ -1307,7 +1313,10 @@ export default function App() {
                             setNotice('The Furqan reader is not configured for this build.');
                             return;
                           }
-                          void openSupportLink(`${furqanBaseUrl}/surah/${reference.surah}?ayah=${reference.from}`);
+                          confirmOpenFurqan(
+                            `${furqanBaseUrl}/surah/${reference.surah}?ayah=${reference.from}`,
+                            (error) => setNotice(friendlyError(error, 'Furqan could not be opened on this device.')),
+                          );
                         }}
                         style={styles.photoCardChip}
                       >
@@ -1351,7 +1360,10 @@ export default function App() {
                     accessibilityRole="link"
                     accessibilityLabel={`Read Qur’an ${dailyQhd.theme.surah}, verse ${dailyQhd.theme.ayah} in Furqan`}
                     onPress={() => {
-                      void openSupportLink(`${furqanBaseUrl}/surah/${dailyQhd.theme.surah}?ayah=${dailyQhd.theme.ayah}`);
+                      confirmOpenFurqan(
+                        `${furqanBaseUrl}/surah/${dailyQhd.theme.surah}?ayah=${dailyQhd.theme.ayah}`,
+                        (error) => setNotice(friendlyError(error, 'Furqan could not be opened on this device.')),
+                      );
                     }}
                     style={styles.retryVerseButton}
                   >
@@ -1364,7 +1376,10 @@ export default function App() {
                 accessibilityRole="button"
                 accessibilityLabel={`Read this week’s surah spotlight, ${weeklySurah.name}`}
                 onPress={() => {
-                  void openSupportLink(`${furqanBaseUrl}/surah/${weeklySurah.surah}?ayah=1`);
+                  confirmOpenFurqan(
+                    `${furqanBaseUrl}/surah/${weeklySurah.surah}?ayah=1`,
+                    (error) => setNotice(friendlyError(error, 'Furqan could not be opened on this device.')),
+                  );
                 }}
                 style={styles.quotePhotoCard}
               >
@@ -1385,7 +1400,10 @@ export default function App() {
                 accessibilityRole="button"
                 accessibilityLabel="Open the Friday Qur’an reading, Surah Al-Kahf, in Furqan"
                 onPress={() => {
-                  void openSupportLink(`${furqanBaseUrl}/surah/18?ayah=1`);
+                  confirmOpenFurqan(
+                    `${furqanBaseUrl}/surah/18?ayah=1`,
+                    (error) => setNotice(friendlyError(error, 'Furqan could not be opened on this device.')),
+                  );
                 }}
                 style={styles.quotePhotoCard}
               >

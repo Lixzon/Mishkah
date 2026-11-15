@@ -33,6 +33,7 @@ import {
 import { ISLAMIC_QUOTES } from '../domain/islamicQuotes';
 import type { getQuoteOfTheDay } from '../domain/islamicQuotes';
 import { dailyQhdIndex } from '../domain/dailyQhdReminder';
+import { confirmOpenFurqan } from '../services/openFurqan';
 import type { getDailyQhdReminder } from '../domain/dailyQhdReminder';
 import {
   CUSTOM_DHIKR_TARGETS,
@@ -113,8 +114,7 @@ const FURQAN_BASE_URL = String(Constants.expoConfig?.extra?.furqanBaseUrl ?? '')
   .replace(/\/$/, '');
 
 /**
- * Every Qur’an reference opens the full surah in Furqan, so the reader sees the
- * exact text and chapter Mishkah pointed at.
+ * Qur’an references can open the full surah in Furqan after user confirmation.
  */
 function furqanLinkFor(url: string): string | null {
   if (!FURQAN_BASE_URL) return null;
@@ -275,8 +275,15 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
   );
 
   const openArchiveSource = async (url: string) => {
+    const furqanUrl = furqanLinkFor(url);
+    if (furqanUrl) {
+      confirmOpenFurqan(furqanUrl, (error) => {
+        onNotice(`Furqan could not be opened: ${error instanceof Error ? error.message : 'unknown error'}`);
+      });
+      return;
+    }
     try {
-      await Linking.openURL(furqanLinkFor(url) ?? url);
+      await Linking.openURL(url);
     } catch (error) {
       onNotice(`Source link could not be opened: ${error instanceof Error ? error.message : 'unknown error'}`);
     }

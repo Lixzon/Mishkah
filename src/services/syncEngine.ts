@@ -20,18 +20,20 @@ export interface SyncState {
   featuresUnlocked: string[];
 }
 
-const STORAGE_KEY = 'manara.guidance.progress.v1';
+const STORAGE_KEY = 'mishkah.guidance.progress.v2';
+const LEGACY_STORAGE_KEY = 'manara.guidance.progress.v1';
 
 export async function readSyncState(): Promise<SyncState> {
   const saved = await AsyncStorage.getItem(STORAGE_KEY);
-  const parsed: unknown = saved ? JSON.parse(saved) : {};
+  const legacySaved = saved ? null : await AsyncStorage.getItem(LEGACY_STORAGE_KEY);
+  const parsed: unknown = saved || legacySaved ? JSON.parse(saved || legacySaved || '{}') : {};
   const value = typeof parsed === 'object' && parsed !== null
     ? parsed as Record<string, unknown>
     : {};
   const streak = typeof value.streak === 'number' && Number.isInteger(value.streak) && value.streak >= 0
     ? value.streak
     : 0;
-  return {
+  const state: SyncState = {
     status: 'idle',
     queuedCount: 0,
     linkedAccount: { provider: 'local', linked: false },
@@ -40,6 +42,11 @@ export async function readSyncState(): Promise<SyncState> {
       ? value.featuresUnlocked.filter((feature): feature is string => typeof feature === 'string')
       : computeUnlockedFeatures(streak),
   };
+  if (!saved && legacySaved) {
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    await AsyncStorage.removeItem(LEGACY_STORAGE_KEY);
+  }
+  return state;
 }
 
 export async function writeSyncState(next: Partial<SyncState>): Promise<void> {

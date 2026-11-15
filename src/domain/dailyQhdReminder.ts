@@ -1,5 +1,6 @@
 import { HADITH_COLLECTIONS } from './hadith';
 import { HISN_AL_MUSLIM_DUAS } from './adhkar';
+import { getDailyQuranSchedule } from './quranSchedule';
 
 export interface DailyQhdTheme {
   id: string;
@@ -31,7 +32,14 @@ export function dailyQhdIndex(date = new Date()): number {
 }
 
 export function getDailyQhdTheme(date = new Date()): DailyQhdTheme {
-  return DAILY_QHD_THEMES[dailyQhdIndex(date)];
+  const theme = DAILY_QHD_THEMES[dailyQhdIndex(date)];
+  const schedule = getDailyQuranSchedule(date);
+  return {
+    ...theme,
+    globalAyah: schedule.globalAyah,
+    surah: schedule.surah,
+    ayah: schedule.ayah,
+  };
 }
 
 export function getDailyQhdReminder(date = new Date()) {

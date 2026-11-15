@@ -7,12 +7,15 @@ import {
 } from '../src/domain/dailyQhdReminder';
 
 describe('daily themed QHD reminders', () => {
-  it('uses the same UTC calendar date for paired daily verses', () => {
+  it('uses one UTC date for both apps and advances on the UTC day boundary', () => {
     const lateUtcDay = new Date('2026-01-01T23:30:00.000Z');
+    const sameUtcDay = new Date('2026-01-01T00:30:00.000Z');
     const nextUtcDay = new Date('2026-01-02T00:30:00.000Z');
 
     assert.equal(getDailyQhdTheme(lateUtcDay).id, DAILY_QHD_THEMES[0].id);
+    assert.equal(getDailyQhdTheme(lateUtcDay).globalAyah, getDailyQhdTheme(sameUtcDay).globalAyah);
     assert.equal(getDailyQhdTheme(nextUtcDay).id, DAILY_QHD_THEMES[1].id);
+    assert.notEqual(getDailyQhdTheme(lateUtcDay).globalAyah, getDailyQhdTheme(nextUtcDay).globalAyah);
   });
 
   it('rotates through seven distinct themes in order', () => {

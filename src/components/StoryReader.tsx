@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { quranRefLabel, type Story } from '../domain/stories';
+import { confirmOpenFurqan } from '../services/openFurqan';
 import type { WorshipPalette } from './WorshipHub';
 
 interface StoryReaderProps {
@@ -33,7 +34,9 @@ export function StoryReader({ story, palette, furqanBaseUrl, initialMode = 'shor
       onNotice('The Furqan reader is not configured for this build.');
       return;
     }
-    await openLink(`${furqanBaseUrl}/surah/${surah}?ayah=${ayah}`);
+    confirmOpenFurqan(`${furqanBaseUrl}/surah/${surah}?ayah=${ayah}`, (error) => {
+      onNotice(`Furqan could not be opened: ${error instanceof Error ? error.message : 'unknown error'}`);
+    });
   };
 
   return (
@@ -130,8 +133,8 @@ export function StoryReader({ story, palette, furqanBaseUrl, initialMode = 'shor
                 ) : null}
 
                 <Text style={styles.footnote}>
-                  Mishkah keeps a short and a long reading for each story. Verse references open the full surah in
-                  Furqan, where the complete text sits in context.
+                  Mishkah keeps a short and a long reading for each story. Verse references can open the full surah in
+                  Furqan when you choose to go there.
                 </Text>
               </ScrollView>
             </>
