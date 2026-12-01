@@ -2283,7 +2283,7 @@ export default function App() {
               {universalSearchStatus || 'Search a feature by typing or tapping the microphone.'}
             </Text>
             <ActionButton label="Search and open" onPress={() => submitUniversalSearch()} palette={palette} styles={styles} />
-            <Text style={styles.settingDescription}>Voice search uses your browser microphone when supported. 
+            <Text style={styles.settingDescription}>Voice search uses your browser microphone when supported. </Text>
           </View>
         </View>
       </Modal>
