@@ -30,6 +30,9 @@ interface EventDetails {
   references: CalendarReference[];
 }
 
+/** Teal accent used on the calendar cards so the countdown reads first. */
+const TEAL = '#7CC5A7';
+
 const CALENDAR_PHOTOS = [
   require('../../assets/share-backgrounds/ocean.jpg'),
   require('../../assets/share-backgrounds/sky.jpg'),
@@ -136,6 +139,47 @@ function wrapText(lines: readonly string[], maxCharacters: number): string[] {
   });
 }
 
+/** Clean, text-only countdown card (no photo) for sharing a single event. */
+function makeCountdownSvg(event: UpcomingIslamicEvent, cityName: string): string {
+  const titleLines = wrapText([event.title], 26).slice(0, 2);
+  const titleSvg = titleLines.map((line, index) =>
+    `<text x="88" y="${308 + index * 74}" fill="#FFFFFF" font-size="62" font-family="Georgia,serif">${escapeXml(line)}</text>`,
+  ).join('');
+  const dateY = 308 + titleLines.length * 74 + 8;
+  const hijriDate = `${event.hijriDay} ${HIJRI_MONTHS[event.hijriMonth - 1]} ${event.hijriYear} AH`;
+  const countdownSvg = event.daysUntil === 0
+    ? `<text x="88" y="800" fill="${TEAL}" font-size="140" font-family="Georgia,serif" letter-spacing="4">TODAY</text>`
+    : `<text x="88" y="836" fill="${TEAL}" font-size="230" font-family="Georgia,serif">${event.daysUntil}</text>
+<text x="92" y="898" fill="#FFFFFF" fill-opacity=".68" font-size="27" font-family="Arial,Helvetica,sans-serif" letter-spacing="6">${event.daysUntil === 1 ? 'DAY TO GO' : 'DAYS TO GO'}</text>`;
+  const caveat = wrapText(
+    [`Estimated for ${cityName}; dates may differ by local moon sighting.`],
+    52,
+  ).map((line, index) =>
+    `<text x="88" y="${1040 + index * 34}" fill="#FFFFFF" fill-opacity=".58" font-size="22" font-family="Arial,Helvetica,sans-serif">${escapeXml(line)}</text>`,
+  ).join('');
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
+<defs>
+<linearGradient id="countdownBg" x1="0" y1="0" x2="0.9" y2="1">
+<stop offset="0" stop-color="#0C332E"/>
+<stop offset=".55" stop-color="#06201D"/>
+<stop offset="1" stop-color="#030D0C"/>
+</linearGradient>
+</defs>
+<rect width="1080" height="1350" fill="url(#countdownBg)"/>
+<rect x="54" y="54" width="972" height="1242" rx="38" fill="none" stroke="${TEAL}" stroke-opacity=".32" stroke-width="1.5"/>
+<rect x="88" y="108" width="8" height="80" rx="4" fill="#E8C781"/>
+<text x="124" y="140" fill="#F4E2B9" font-size="22" font-family="Arial,Helvetica,sans-serif" letter-spacing="3.4">MISHKAH · ISLAMIC CALENDAR</text>
+${titleSvg}
+<text x="88" y="${dateY}" fill="#FFFFFF" fill-opacity=".74" font-size="24" font-family="Arial,Helvetica,sans-serif">${escapeXml(hijriDate)} · ${escapeXml(formatGregorianDate(event.date))}</text>
+${countdownSvg}
+<rect x="88" y="966" width="72" height="3" rx="1.5" fill="#E8C781" fill-opacity=".85"/>
+${caveat}
+<text x="540" y="1226" text-anchor="middle" fill="#FFFFFF" font-size="34" font-family="Georgia,serif" letter-spacing="10">Mishkah</text>
+<text x="540" y="1262" text-anchor="middle" fill="#FFFFFF" fill-opacity=".55" font-size="15" font-family="Arial,Helvetica,sans-serif" letter-spacing="4">BY LIXZON</text>
+</svg>`;
+}
+
 function makeCalendarSvg(
   event: UpcomingIslamicEvent,
   details: EventDetails,
@@ -182,7 +226,9 @@ export function IslamicCalendarCard({
 }: IslamicCalendarCardProps) {
   const [expandedEventKey, setExpandedEventKey] = useState<string | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [countdownEvent, setCountdownEvent] = useState<UpcomingIslamicEvent | null>(null);
   const cardRef = useRef<ViewShotRef | null>(null);
+  const countdownCardRef = useRef<ViewShotRef | null>(null);
   const expandedEvent = events.find((event) => `${event.id}:${event.hijriYear}` === expandedEventKey);
   const details = expandedEvent ? eventDetails(expandedEvent) : null;
 
@@ -239,6 +285,56 @@ export function IslamicCalendarCard({
     }
   };
 
+  /** One-tap share of a clean, text-only countdown image. */
+  const shareCountdown = async (event: UpcomingIslamicEvent) => {
+    try {
+      if (Platform.OS === 'web') {
+        const svg = makeCountdownSvg(event, cityName);
+        const file = new File([svg], `mishkah-${event.id}-countdown.svg`, { type: 'image/svg+xml' });
+        const webNavigator = navigator as Navigator & {
+          share?: (data: ShareData) => Promise<void>;
+          canShare?: (data: ShareData) => boolean;
+        };
+        if (webNavigator.share && webNavigator.canShare?.({ files: [file] })) {
+          await webNavigator.share({
+            title: `${event.title} · Mishkah`,
+            text: makeShareText(event, eventDetails(event), cityName),
+            files: [file],
+          });
+          onNotice('Countdown card shared.');
+          return;
+        }
+        const objectUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = `mishkah-${event.id}-countdown.svg`;
+        anchor.click();
+        window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        onNotice('Countdown card downloaded.');
+        return;
+      }
+
+      setCountdownEvent(event);
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      if (!countdownCardRef.current || !(await Sharing.isAvailableAsync())) {
+        setCountdownEvent(null);
+        onNotice('Image sharing is not available on this device.');
+        return;
+      }
+      const imageUri = await countdownCardRef.current.capture();
+      setCountdownEvent(null);
+      if (!imageUri) throw new Error('The countdown card image could not be captured.');
+      await Sharing.shareAsync(imageUri, {
+        mimeType: 'image/png',
+        dialogTitle: `Share ${event.title} countdown`,
+      });
+    } catch (shareError) {
+      setCountdownEvent(null);
+      if (shareError instanceof Error && shareError.name === 'AbortError') return;
+      onNotice(`Could not share the countdown: ${shareError instanceof Error ? shareError.message : 'sharing is unavailable'}`);
+    }
+  };
+
   const openReference = async (reference: CalendarReference) => {
     try {
       await Linking.openURL(reference.url);
@@ -263,23 +359,45 @@ export function IslamicCalendarCard({
             const expanded = expandedEventKey === eventKey;
             return (
               <View key={eventKey}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded }}
-                  onPress={() => setExpandedEventKey(expanded ? null : eventKey)}
-                  style={styles.eventRow}
-                >
-                  <View style={styles.eventCopy}>
-                    <Text style={styles.eventTitle}>{event.title}</Text>
-                    <Text style={styles.eventDate}>
-                      {event.hijriDay} {HIJRI_MONTHS[event.hijriMonth - 1]} · {formatGregorianDate(event.date)}
+                <View style={styles.eventRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded }}
+                    onPress={() => setExpandedEventKey(expanded ? null : eventKey)}
+                    style={styles.eventRowMain}
+                  >
+                    <View style={styles.eventCopy}>
+                      <Text style={styles.eventTitle}>{event.title}</Text>
+                      <Text style={styles.eventDate}>
+                        {event.hijriDay} {HIJRI_MONTHS[event.hijriMonth - 1]} · {formatGregorianDate(event.date)}
+                      </Text>
+                    </View>
+                    <Text style={styles.countdown}>
+                      {event.daysUntil === 0 ? (
+                        <Text style={styles.countdownNumber}>Today</Text>
+                      ) : (
+                        <>In <Text style={styles.countdownNumber}>{event.daysUntil}</Text> days</>
+                      )}
                     </Text>
-                  </View>
-                  <View style={styles.eventTrailing}>
-                    <Text style={styles.countdown}>{event.daysUntil === 0 ? 'Today' : `In ${event.daysUntil} days`}</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Share countdown for ${event.title}`}
+                    onPress={() => void shareCountdown(event)}
+                    style={styles.countdownShare}
+                  >
+                    <Text style={styles.countdownShareGlyph}>⤴</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={expanded ? `Collapse ${event.title}` : `Expand ${event.title}`}
+                    accessibilityState={{ expanded }}
+                    onPress={() => setExpandedEventKey(expanded ? null : eventKey)}
+                    style={styles.chevronButton}
+                  >
                     <Text style={styles.chevron}>{expanded ? '⌃' : '⌄'}</Text>
-                  </View>
-                </Pressable>
+                  </Pressable>
+                </View>
                 {expanded && expandedEvent && details ? (
                   <View style={styles.expandedEvent}>
                     <ViewShot ref={cardRef} options={{ format: 'png', quality: 1, result: 'tmpfile' }} style={styles.shareCard}>
@@ -339,6 +457,28 @@ export function IslamicCalendarCard({
       ) : (
         <Text style={styles.location}>{error || 'Islamic calendar dates are unavailable.'}</Text>
       )}
+      {countdownEvent ? (
+        <ViewShot
+          ref={countdownCardRef}
+          options={{ format: 'png', quality: 1, result: 'tmpfile' }}
+          style={styles.countdownCapture}
+        >
+          <Text style={styles.countdownCaptureEyebrow}>MISHKAH · ISLAMIC CALENDAR</Text>
+          <Text style={styles.countdownCaptureTitle}>{countdownEvent.title}</Text>
+          <Text style={styles.countdownCaptureDate}>
+            {countdownEvent.hijriDay} {HIJRI_MONTHS[countdownEvent.hijriMonth - 1]} {countdownEvent.hijriYear} AH · {formatGregorianDate(countdownEvent.date)}
+          </Text>
+          <Text style={styles.countdownCaptureNumber}>
+            {countdownEvent.daysUntil === 0 ? 'TODAY' : countdownEvent.daysUntil}
+          </Text>
+          <Text style={styles.countdownCaptureUnit}>
+            {countdownEvent.daysUntil === 0 ? '' : countdownEvent.daysUntil === 1 ? 'DAY TO GO' : 'DAYS TO GO'}
+          </Text>
+          <Text style={styles.countdownCaptureCaveat}>Estimated for {cityName}; local moon sighting may differ.</Text>
+          <Text style={styles.countdownCaptureBrand}>Mishkah</Text>
+          <Text style={styles.countdownCaptureCredit}>BY LIXZON</Text>
+        </ViewShot>
+      ) : null}
     </View>
   );
 }
@@ -349,12 +489,25 @@ const styles = StyleSheet.create({
   eyebrow: { color: '#E8D19A', fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
   currentDate: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', marginTop: 9 },
   location: { color: 'rgba(255,255,255,0.84)', fontSize: 12, lineHeight: 18, marginTop: 7 },
-  eventRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: 11, marginTop: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.23)' },
+  eventRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10, paddingTop: 11, marginTop: 9, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.23)' },
+  eventRowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   eventCopy: { flex: 1, minWidth: 0 },
   eventTitle: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
   eventDate: { color: 'rgba(255,255,255,0.76)', fontSize: 10, marginTop: 4 },
-  eventTrailing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  countdown: { color: '#E8D19A', fontSize: 11, fontWeight: '700' },
+  chevronButton: { width: 22, height: 30, alignItems: 'center', justifyContent: 'center' },
+  countdown: { color: 'rgba(255,255,255,0.82)', fontSize: 11, fontWeight: '600' },
+  countdownNumber: { color: TEAL, fontSize: 15, fontWeight: '800' },
+  countdownShare: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(124,197,167,0.16)',
+    borderWidth: 1,
+    borderColor: 'rgba(124,197,167,0.42)',
+  },
+  countdownShareGlyph: { color: TEAL, fontSize: 12, fontWeight: '800' },
   chevron: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
   expandedEvent: { gap: 9, paddingTop: 12 },
   shareCard: { position: 'relative', overflow: 'hidden', minHeight: 250, borderRadius: 15, backgroundColor: '#14201D' },
@@ -363,7 +516,7 @@ const styles = StyleSheet.create({
   shareEyebrow: { color: '#E8D19A', fontSize: 9, fontWeight: '700', letterSpacing: 0.9 },
   shareTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '700', lineHeight: 23, marginTop: 9 },
   shareDate: { color: '#FFFFFF', fontSize: 11, lineHeight: 17, marginTop: 7 },
-  shareCountdown: { color: '#E8D19A', fontSize: 11, fontWeight: '700', marginTop: 5 },
+  shareCountdown: { color: TEAL, fontSize: 12, fontWeight: '800', marginTop: 5 },
   shareDetail: { color: '#FFFFFF', fontSize: 10, lineHeight: 15, marginTop: 8 },
   shareSources: { color: '#F4E2B9', fontSize: 9, lineHeight: 14, fontWeight: '700', marginTop: 9 },
   shareCaveat: { color: 'rgba(255,255,255,0.8)', fontSize: 9, lineHeight: 14, marginTop: 9 },
@@ -373,4 +526,22 @@ const styles = StyleSheet.create({
   actionText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
   references: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   referenceText: { color: '#F4E2B9', fontSize: 10, fontWeight: '700', paddingVertical: 3 },
+  countdownCapture: {
+    position: 'absolute',
+    left: -10000,
+    top: 0,
+    width: 360,
+    height: 450,
+    padding: 22,
+    borderRadius: 20,
+    backgroundColor: '#06201D',
+  },
+  countdownCaptureEyebrow: { color: '#F4E2B9', fontSize: 9, fontWeight: '700', letterSpacing: 2 },
+  countdownCaptureTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '700', lineHeight: 28, marginTop: 16 },
+  countdownCaptureDate: { color: 'rgba(255,255,255,0.72)', fontSize: 10, lineHeight: 15, marginTop: 8 },
+  countdownCaptureNumber: { color: TEAL, fontSize: 64, fontWeight: '700', marginTop: 16 },
+  countdownCaptureUnit: { color: 'rgba(255,255,255,0.68)', fontSize: 10, fontWeight: '700', letterSpacing: 3, marginTop: 2 },
+  countdownCaptureCaveat: { color: 'rgba(255,255,255,0.55)', fontSize: 9, lineHeight: 13, marginTop: 16 },
+  countdownCaptureBrand: { color: '#FFFFFF', fontSize: 18, letterSpacing: 5, textAlign: 'center', marginTop: 10 },
+  countdownCaptureCredit: { color: 'rgba(255,255,255,0.55)', fontSize: 8, letterSpacing: 2, textAlign: 'center', marginTop: 4 },
 });

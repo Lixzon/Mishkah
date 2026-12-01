@@ -23,7 +23,6 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { getContextualAnswer, getLocalAnswer, getLocalFaqs } from './src/domain/assistant';
 import {
   DEFAULT_CITY_ID,
   getCity,
@@ -73,7 +72,6 @@ import { STORIES } from './src/domain/stories';
 import { resetPostSalahCounts } from './src/domain/tasbeeh';
 import { getDailyVerse, type DailyVerse } from './src/services/dailyVerse';
 import { confirmOpenFurqan } from './src/services/openFurqan';
-import { searchRafiqOnline, type RafiqOnlineAnswer } from './src/services/rafiq';
 import {
   readSyncState,
   type SyncState,
@@ -403,14 +401,6 @@ export default function App() {
   const [universalSearchStatus, setUniversalSearchStatus] = useState('');
   const [worshipTab, setWorshipTab] = useState<WorshipTab>('Hadith');
   const [guidanceSection, setGuidanceSection] = useState<'overview' | 'qibla' | 'wellness'>('overview');
-  const [guideQuery, setGuideQuery] = useState('');
-  const [guideAnswer, setGuideAnswer] = useState({
-    title: 'Ready to help',
-    answer: 'Ask about prayer, Qur’an, Hadith, du’a, remembrance, or a Mishkah feature.',
-  });
-  const [guideOnlineAnswer, setGuideOnlineAnswer] = useState<RafiqOnlineAnswer | null>(null);
-  const [guideOnlineError, setGuideOnlineError] = useState('');
-  const [guideOnlineLoading, setGuideOnlineLoading] = useState(false);
   const [systemReport, setSystemReport] = useState<SystemReport | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [syncState, setSyncState] = useState<SyncState | null>(null);
@@ -419,7 +409,6 @@ export default function App() {
   const [refreshingHome, setRefreshingHome] = useState(false);
   const [homePhotoIndex, setHomePhotoIndex] = useState(initialHomePhotoIndex);
   const [journeyStory, setJourneyStory] = useState<(typeof STORIES)[number] | null>(null);
-  const rafiqApiUrl = String(Constants.expoConfig?.extra?.rafiqApiUrl ?? '').trim();
 
   const theme = preferences.theme;
   const palette = PALETTES[theme];
@@ -839,49 +828,6 @@ export default function App() {
     }
   };
 
-  const askGuide = (query: string) => {
-    const cleanQuery = query.trim();
-    setGuideQuery(query);
-    setGuideOnlineAnswer(null);
-    setGuideOnlineError('');
-    if (!cleanQuery) {
-      setGuideAnswer({
-        title: 'Ask a question',
-        answer: 'Type a question or choose an offline topic below to get a focused answer.',
-      });
-      return;
-    }
-    setGuideAnswer(getContextualAnswer(cleanQuery));
-  };
-
-  const searchGuideOnline = async (query: string) => {
-    const cleanQuery = query.trim();
-    if (!cleanQuery) {
-      askGuide('');
-      setGuideOnlineError('Enter a question before searching.');
-      return;
-    }
-    setGuideQuery(cleanQuery);
-    setGuideAnswer(getContextualAnswer(cleanQuery));
-    setGuideOnlineAnswer(null);
-    setGuideOnlineError('');
-    if (!rafiqApiUrl) {
-      setGuideOnlineError('Online answers are not configured in this build. Offline guidance is still available.');
-      return;
-    }
-    setGuideOnlineLoading(true);
-    try {
-      const locale = Platform.OS === 'web' && typeof navigator !== 'undefined'
-        ? navigator.language
-        : 'en';
-      setGuideOnlineAnswer(await searchRafiqOnline(rafiqApiUrl, cleanQuery, locale));
-    } catch (error) {
-      setGuideOnlineError(error instanceof Error ? error.message : 'Rafiq could not complete the online search.');
-    } finally {
-      setGuideOnlineLoading(false);
-    }
-  };
-
   const submitUniversalSearch = (searchQuery = universalSearchQuery) => {
     const query = searchQuery.trim();
     if (!query) return;
@@ -908,7 +854,6 @@ export default function App() {
     setScreen(destination);
     if (destination === 'Guide') {
       setGuidanceSection(/qibla|qiblah/.test(normalized) ? 'qibla' : 'overview');
-      askGuide(query);
     }
     if (destination === 'Worship') {
       setWorshipTab(/tasbeeh|tasbih|dhikr/.test(normalized)
@@ -977,25 +922,8 @@ export default function App() {
         <View style={styles.topBar}>
           {screen === 'Prayer' ? (
             <View style={styles.homeHeader}>
-              <View style={styles.headerActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Mishkah streak, ${syncState?.streak ?? 0} days`}
-                  onPress={() => setStreakModalVisible(true)}
-                  style={styles.headerActionButton}
-                >
-                  <Text style={[styles.headerActionGlyph, styles.streakGlyph]}>🔥</Text>
-                  <Text style={styles.headerActionLabel}>{syncState?.streak ?? 0} day streak</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Open prayer schedule and places"
-                  onPress={() => setScreen('PrayerDetails')}
-                  style={styles.headerActionButton}
-                >
-                  <Text style={[styles.headerActionGlyph, styles.prayerGlyph]}>☾</Text>
-                  <Text style={styles.headerActionLabel}>Prayer</Text>
-                </Pressable>
+              <View style={styles.headerTitle}>
+                <Text style={styles.headerTitleText}>Qur'an</Text>
               </View>
               <View style={styles.headerSpacer} />
               <View style={styles.headerActions}>
@@ -1010,18 +938,6 @@ export default function App() {
                 >
                   <Text style={styles.headerActionGlyph}>⌕</Text>
                   <Text style={styles.headerActionLabel}>Search</Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Open Rafiq AI"
-                  onPress={() => {
-                    setGuidanceSection('overview');
-                    setScreen('Guide');
-                  }}
-                  style={styles.headerActionButton}
-                >
-                  <Text style={styles.headerActionGlyph}>✦</Text>
-                  <Text style={styles.headerActionLabel}>Rafiq</Text>
                 </Pressable>
               </View>
             </View>
@@ -1074,7 +990,7 @@ export default function App() {
                   <Text style={styles.contextHeaderSubtitle}>
                     {screen === 'Worship' ? 'Qur’an, worship and remembrance' :
                       screen === 'Community' ? 'Ideas and community updates' :
-                        screen === 'Guide' ? 'Rafiq · offline and online guidance' :
+                        screen === 'Guide' ? 'Muslim life, Qibla and daily du’as' :
                           screen === 'More' ? 'Account, progress and preferences' :
                             screen === 'Global' ? 'Times across your places' :
                               screen === 'Fasting' ? 'Suhoor, iftar and your routine' : 'Make Mishkah yours'}
@@ -1900,90 +1816,6 @@ export default function App() {
                 initialSection={guidanceSection}
                 palette={palette}
               />
-              <View style={styles.introBlock}>
-                <Text style={styles.eyebrow}>OPTIONAL AI COMPANION</Text>
-                <Text style={styles.pageTitle}>Ask Rafiq.</Text>
-                <Text style={styles.bodyText}>
-                  Get an instant offline answer, or search for current information and source links when online service is configured.
-                </Text>
-              </View>
-              <View style={styles.assistantCard}>
-                <View style={styles.assistantHeader}>
-                  <View style={styles.assistantMark}>
-                    <Text style={styles.assistantMarkText}>✦</Text>
-                  </View>
-                  <View>
-                    <Text style={styles.assistantTitle}>Rafiq AI</Text>
-                    <Text style={styles.localBadge}>
-                      {rafiqApiUrl ? 'OFFLINE + ONLINE SOURCES' : 'OFFLINE READY · ONLINE NOT CONFIGURED'}
-                    </Text>
-                  </View>
-                </View>
-                <TextInput
-                  accessibilityLabel="Ask a spiritual guidance question"
-                  onChangeText={setGuideQuery}
-                  onSubmitEditing={() => askGuide(guideQuery)}
-                  placeholder="Ask about prayer times or routines…"
-                  placeholderTextColor={palette.muted}
-                  returnKeyType="search"
-                  style={styles.guideInput}
-                  value={guideQuery}
-                />
-                <View style={styles.guideActions}>
-                  <ActionButton
-                    label="Ask offline"
-                    onPress={() => askGuide(guideQuery)}
-                    palette={palette}
-                    styles={styles}
-                  />
-                  <ActionButton
-                    label={guideOnlineLoading ? 'Searching…' : 'Search online'}
-                    onPress={() => void searchGuideOnline(guideQuery)}
-                    palette={palette}
-                    styles={styles}
-                    disabled={guideOnlineLoading}
-                    busy={guideOnlineLoading}
-                  />
-                </View>
-                <View style={styles.answerCard}>
-                  <Text style={styles.answerTitle}>Offline guidance · {guideAnswer.title}</Text>
-                  <Text style={styles.answerText}>{guideAnswer.answer}</Text>
-                </View>
-                {guideOnlineError ? (
-                  <Text accessibilityRole="alert" style={styles.healthMessage}>{guideOnlineError}</Text>
-                ) : null}
-                {guideOnlineAnswer ? (
-                  <View style={styles.answerCard}>
-                    <Text style={styles.answerTitle}>Online answer · verify the sources</Text>
-                    <Text style={styles.answerText}>{guideOnlineAnswer.answer}</Text>
-                    <Text style={styles.sectionCaption}>Sources</Text>
-                    {guideOnlineAnswer.sources.map((source) => (
-                      <Pressable
-                        key={source.url}
-                        accessibilityRole="link"
-                        onPress={() => void openSupportLink(source.url)}
-                        style={styles.faqRow}
-                      >
-                        <Text style={styles.textLink}>{source.title}</Text>
-                        <Text style={styles.faqArrow}>↗</Text>
-                      </Pressable>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-              <Text style={styles.sectionCaption}>Offline topics</Text>
-              {getLocalFaqs().map((faq) => (
-                <Pressable key={faq.title} onPress={() => askGuide(faq.title)} style={styles.faqRow}>
-                  <Text style={styles.faqText}>{faq.title}</Text>
-                  <Text style={styles.faqArrow}>↗</Text>
-                </Pressable>
-              ))}
-              <View style={styles.disclaimerCard}>
-                <Text style={styles.disclaimerTitle}>A thoughtful companion, not a fatwa.</Text>
-                <Text style={styles.disclaimerText}>
-                  Online answers can be incomplete or out of date. Check primary sources; ask a trusted scholar about personal rulings and a qualified professional about health.
-                </Text>
-              </View>
             </>
           ) : null}
 
@@ -2081,7 +1913,7 @@ export default function App() {
               {([
                 { title: 'Fasting routine', detail: 'Suhoor, iftar, and your checklist', icon: '☾', target: 'Fasting' },
                 { title: 'Prayer cities', detail: 'Browse and pin places around the world', icon: '◎', target: 'Global' },
-                { title: 'Rafiq AI', detail: 'Local answers and spiritual reminders', icon: '✦', target: 'Guide' },
+                
                 { title: 'Settings', detail: 'Appearance, prayer method, diagnostics', icon: '⚙', target: 'Settings' },
               ] as const).map((item) => (
                 <Pressable accessibilityRole="button" key={item.target} onPress={() => setScreen(item.target)} style={styles.moreListRow}>
@@ -2285,9 +2117,15 @@ export default function App() {
               <Text style={[styles.bottomTabIcon, active && styles.bottomTabIconActive]}>
                 {tab.icon}
               </Text>
-              <Text numberOfLines={1} style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}>
+              <Text
+                adjustsFontSizeToFit
+                minimumFontScale={0.82}
+                numberOfLines={1}
+                style={[styles.bottomTabLabel, active && styles.bottomTabLabelActive]}
+              >
                 {tab.label}
               </Text>
+              <View style={[styles.bottomTabDot, active && styles.bottomTabDotActive]} />
             </Pressable>
             );
           })}
@@ -2445,7 +2283,7 @@ export default function App() {
               {universalSearchStatus || 'Search a feature by typing or tapping the microphone.'}
             </Text>
             <ActionButton label="Search and open" onPress={() => submitUniversalSearch()} palette={palette} styles={styles} />
-            <Text style={styles.settingDescription}>Voice search uses your browser microphone when supported. Rafiq’s online answers are separate and require a configured secure service.</Text>
+            <Text style={styles.settingDescription}>Voice search uses your browser microphone when supported. 
           </View>
         </View>
       </Modal>
@@ -2688,22 +2526,27 @@ function createStyles(colors: Palette) {
     },
     homeHeader: { flex: 1, flexDirection: 'row', alignItems: 'center' },
     headerSpacer: { flex: 1 },
-    contextHeader: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 10 },
+    contextHeader: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
     headerBackButton: { width: 36, height: 40, alignItems: 'center', justifyContent: 'center' },
     headerBackGlyph: { color: colors.accent, fontSize: 30, lineHeight: 34 },
     contextHeaderGlyph: {
-      width: 38,
-      height: 38,
-      borderRadius: 14,
+      width: 46,
+      height: 46,
+      borderRadius: 15,
       overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: `${colors.gold}44`,
       backgroundColor: colors.goldTint,
       color: colors.accent,
-      fontSize: 19,
-      lineHeight: 38,
+      fontSize: 23,
+      lineHeight: 46,
       textAlign: 'center',
+      textAlignVertical: 'center',
+      includeFontPadding: false,
+      fontWeight: '600',
     },
-    contextHeaderTitle: { color: colors.ink, fontSize: 15, fontWeight: '700' },
-    contextHeaderSubtitle: { color: colors.muted, fontSize: 9, marginTop: 3 },
+    contextHeaderTitle: { color: colors.ink, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
+    contextHeaderSubtitle: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 3 },
     brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 11 },
     brandMark: {
       width: 38,
@@ -2742,15 +2585,15 @@ function createStyles(colors: Palette) {
     profileGlyphText: { color: colors.accent, fontSize: 17, fontWeight: '600' },
     profileLabel: { color: colors.muted, fontSize: 8, fontWeight: '600', marginTop: 2 },
     bottomNav: {
-      minHeight: 65,
+      minHeight: 78,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.line,
       backgroundColor: colors.surface,
       flexDirection: 'row',
       alignItems: 'stretch',
-      paddingHorizontal: 6,
-      paddingTop: 5,
-      paddingBottom: 4,
+      paddingHorizontal: 4,
+      paddingTop: 7,
+      paddingBottom: 6,
       elevation: 10,
       shadowColor: '#000000',
       shadowOpacity: 0.06,
@@ -2762,14 +2605,22 @@ function createStyles(colors: Palette) {
       minWidth: 54,
       alignItems: 'center',
       justifyContent: 'center',
-      borderTopWidth: 2,
-      borderTopColor: 'transparent',
+      marginHorizontal: 2,
+      paddingTop: 6,
+      borderRadius: 16,
     },
-    bottomTabActive: { borderTopColor: colors.accent },
-    bottomTabIcon: { color: colors.muted, fontSize: 17, lineHeight: 21, minHeight: 22 },
-    bottomTabIconActive: { color: colors.accent },
-    bottomTabLabel: { color: colors.muted, fontSize: 9, fontWeight: '600', marginTop: 1 },
-    bottomTabLabelActive: { color: colors.accent, fontWeight: '700' },
+    bottomTabActive: { backgroundColor: `${colors.accent}14` },
+    bottomTabIcon: { color: colors.muted, fontSize: 26, lineHeight: 32, minHeight: 32 },
+    bottomTabIconActive: {
+      color: colors.accent,
+      textShadowColor: `${colors.accent}66`,
+      textShadowOffset: { width: 0, height: 0 },
+      textShadowRadius: 9,
+    },
+    bottomTabLabel: { color: colors.muted, fontSize: 10.5, fontWeight: '600', marginTop: 2, letterSpacing: 0.1 },
+    bottomTabLabelActive: { color: colors.accent, fontWeight: '800' },
+    bottomTabDot: { width: 5, height: 5, borderRadius: 3, marginTop: 4, backgroundColor: 'transparent' },
+    bottomTabDotActive: { backgroundColor: colors.accent },
     contentScroll: { flex: 1, minHeight: 0 },
     contentMotion: { flexGrow: 1 },
     content: { paddingHorizontal: 20, paddingTop: 7, paddingBottom: 32 },
@@ -2785,7 +2636,7 @@ function createStyles(colors: Palette) {
     photoCardEyebrow: { color: '#E8D19A', fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
     photoCardTitle: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', lineHeight: 18, marginTop: 8 },
     photoCardBody: { color: 'rgba(255,255,255,0.88)', fontSize: 11, lineHeight: 17, marginTop: 7 },
-    photoCardArabic: { color: '#FFFFFF', fontSize: 17, lineHeight: 29, textAlign: 'right', writingDirection: 'rtl', marginTop: 10 },
+    photoCardArabic: { color: '#FFFFFF', fontSize: 18, lineHeight: 38, textAlign: 'right', writingDirection: 'rtl', marginTop: 10, paddingVertical: 2 },
     photoCardLink: { color: '#C9E9D1', fontSize: 9, fontWeight: '700', lineHeight: 14, marginTop: 8 },
     quotePhotoText: { color: '#FFFFFF', fontSize: 16, lineHeight: 24, fontWeight: '600', marginTop: 13 },
     photoCardChip: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.12)' },
@@ -2812,18 +2663,35 @@ function createStyles(colors: Palette) {
     },
     fastingGuidanceIntro: { color: colors.muted, fontSize: 11, lineHeight: 17 },
     fastingGuidanceRow: {
-      paddingVertical: 12,
-      borderBottomWidth: StyleSheet.hairlineWidth,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
       borderBottomColor: colors.line,
     },
     fastingGuidanceLastRow: { borderBottomWidth: 0 },
     fastingGuidanceCopy: { flex: 1 },
     fastingGuidanceTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-    fastingGuidanceTitle: { flex: 1, color: colors.ink, fontSize: 12, fontWeight: '700' },
-    fastingGuidanceTag: { overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 4, borderRadius: 9, fontSize: 7, fontWeight: '700', letterSpacing: 0.6 },
-    fastingGuidanceObligatoryTag: { color: colors.accent, backgroundColor: colors.goldTint },
-    fastingGuidanceVoluntaryTag: { color: colors.muted, backgroundColor: colors.surfaceRaised },
-    fastingGuidanceDetail: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 5 },
+    fastingGuidanceTitle: { flex: 1, color: colors.ink, fontSize: 12.5, fontWeight: '700' },
+    fastingGuidanceTag: {
+      overflow: 'hidden',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 9,
+      borderWidth: 1,
+      fontSize: 8,
+      fontWeight: '800',
+      letterSpacing: 0.6,
+    },
+    fastingGuidanceObligatoryTag: {
+      color: colors.gold,
+      backgroundColor: colors.goldTint,
+      borderColor: `${colors.gold}55`,
+    },
+    fastingGuidanceVoluntaryTag: {
+      color: colors.accent,
+      backgroundColor: `${colors.accent}26`,
+      borderColor: `${colors.accent}44`,
+    },
+    fastingGuidanceDetail: { color: colors.muted, fontSize: 10.5, lineHeight: 16, marginTop: 5 },
     fastingGuidanceSource: { color: colors.accent, fontSize: 8, lineHeight: 12, marginTop: 4 },
     fastingGuidanceNote: {
       color: colors.muted,

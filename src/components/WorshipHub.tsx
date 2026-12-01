@@ -125,12 +125,15 @@ function furqanLinkFor(url: string): string | null {
   return `${FURQAN_BASE_URL}/surah/${surah}${ayah ? `?ayah=${ayah}` : ''}`;
 }
 
-function makeShareSvg(entry: HadithEntry, photoDataUri: string): string {
+function shareSerif(): string {
+  return `Georgia, 'Times New Roman', serif`;
+}
+
+function wrapShareText(text: string, maxCharacters: number): string[] {
   const lines: string[] = [];
-  const words = entry.summary.split(/\s+/);
   let line = '';
-  for (const word of words) {
-    if (`${line} ${word}`.trim().length > 42) {
+  for (const word of text.split(/\s+/)) {
+    if (`${line} ${word}`.trim().length > maxCharacters && line) {
       lines.push(line);
       line = word;
     } else {
@@ -138,16 +141,65 @@ function makeShareSvg(entry: HadithEntry, photoDataUri: string): string {
     }
   }
   if (line) lines.push(line);
+  return lines;
+}
+
+/**
+ * The premium Hadith share card: a bottom-heavy gradient keeps the serif quote
+ * legible over any photo, and the wordmark closes it like a print plate.
+ */
+function makeShareSvg(entry: HadithEntry, photoDataUri: string): string {
   const escapeXml = (value: string) => value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')
     .replaceAll('"', '&quot;');
-  const summaryLines = lines.map((text, index) =>
-    `<text x="88" y="${520 + index * 64}" fill="#FFFFFF" font-size="36" font-family="Georgia,serif">${escapeXml(text)}</text>`,
+
+  const titleLines = wrapShareText(entry.title, 30).slice(0, 2);
+  const quoteLines = wrapShareText(entry.summary, 44).slice(0, 8);
+  const titleTop = 330;
+  const titleStep = 64;
+  const quoteTop = titleTop + titleLines.length * titleStep + 44;
+  const quoteStep = 60;
+  const quoteEnd = quoteTop + quoteLines.length * quoteStep;
+  const dividerY = Math.min(1040, quoteEnd + 60);
+
+  const titleSvg = titleLines.map((line, index) =>
+    `<text x="88" y="${titleTop + index * titleStep}" fill="#FFFFFF" font-size="52" font-family="${shareSerif()}">${escapeXml(line)}</text>`,
+  ).join('');
+  const quoteSvg = quoteLines.map((line, index) =>
+    `<text x="88" y="${quoteTop + index * quoteStep}" fill="#FFFFFF" fill-opacity=".93" font-size="34" font-family="${shareSerif()}">${escapeXml(line)}</text>`,
   ).join('');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350"><image href="${photoDataUri}" width="1080" height="1350" preserveAspectRatio="xMidYMid slice"/><rect width="1080" height="1350" fill="#071615" opacity=".66"/><rect x="62" y="62" width="956" height="1226" rx="34" fill="none" stroke="#FFFFFF" stroke-opacity=".22" stroke-width="2"/><rect x="88" y="100" width="8" height="88" rx="4" fill="#E8C781"/><text x="124" y="132" fill="#F4E2B9" font-size="24" font-family="Arial,sans-serif" letter-spacing="3">MISHKAH · HADITH SUMMARY</text><text x="88" y="326" fill="#FFFFFF" font-size="50" font-family="Georgia,serif">${escapeXml(entry.title)}</text>${summaryLines}<text x="88" y="1080" fill="#F4E2B9" font-size="25" font-family="Arial,sans-serif">${escapeXml(entry.reference)}</text><text x="88" y="1160" fill="#FFFFFF" font-size="21" font-family="Arial,sans-serif">Teaching summary, not a verbatim translation</text><text x="88" y="1232" fill="#FFFFFF" fill-opacity=".72" font-size="20" font-family="Arial,sans-serif">Mishkah · by LIXZON</text></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
+<defs>
+<linearGradient id="shareScrim" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#04110F" stop-opacity=".38"/>
+<stop offset=".45" stop-color="#04110F" stop-opacity=".62"/>
+<stop offset=".78" stop-color="#04110F" stop-opacity=".85"/>
+<stop offset="1" stop-color="#04110F" stop-opacity=".96"/>
+</linearGradient>
+<linearGradient id="shareHaze" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#0B3B33" stop-opacity=".05"/>
+<stop offset="1" stop-color="#0B3B33" stop-opacity=".34"/>
+</linearGradient>
+</defs>
+<image href="${photoDataUri}" width="1080" height="1350" preserveAspectRatio="xMidYMid slice"/>
+<rect width="1080" height="1350" fill="url(#shareHaze)"/>
+<rect width="1080" height="1350" fill="url(#shareScrim)"/>
+<rect x="54" y="54" width="972" height="1242" rx="38" fill="none" stroke="#FFFFFF" stroke-opacity=".18" stroke-width="1.5"/>
+<rect x="88" y="104" width="8" height="82" rx="4" fill="#E8C781"/>
+<text x="124" y="136" fill="#F4E2B9" font-size="22" font-family="Arial,Helvetica,sans-serif" letter-spacing="3.4">MISHKAH · HADITH</text>
+<text x="88" y="272" fill="#E8C781" fill-opacity=".2" font-size="150" font-family="Georgia,serif">“</text>
+${titleSvg}
+${quoteSvg}
+<rect x="88" y="${dividerY}" width="72" height="3" rx="1.5" fill="#E8C781" fill-opacity=".85"/>
+<text x="88" y="${dividerY + 46}" fill="#F4E2B9" font-size="24" font-family="Arial,Helvetica,sans-serif">${escapeXml(entry.reference)}</text>
+<text x="88" y="${dividerY + 82}" fill="#FFFFFF" fill-opacity=".62" font-size="19" font-family="Arial,Helvetica,sans-serif">Teaching summary, not a verbatim translation</text>
+<text x="540" y="1168" text-anchor="middle" fill="#E8C781" fill-opacity=".8" font-size="22" font-family="Georgia,serif">◆</text>
+<text x="540" y="1226" text-anchor="middle" fill="#FFFFFF" font-size="34" font-family="${shareSerif()}" letter-spacing="10">Mishkah</text>
+<text x="540" y="1262" text-anchor="middle" fill="#FFFFFF" fill-opacity=".55" font-size="15" font-family="Arial,Helvetica,sans-serif" letter-spacing="4">BY LIXZON</text>
+</svg>`;
 }
 
 async function photoDataUri(source: number): Promise<string> {
@@ -516,7 +568,11 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
             </ViewShot>
           </Pressable>
           <Text style={styles.sectionCaption}>Photo background</Text>
-          <View style={styles.chipRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.photoChipRow}
+          >
             {SHARE_SCENES.map((scene) => (
               <ChoiceChip
                 key={scene.id}
@@ -526,7 +582,7 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
                 onPress={() => setShareSceneId(scene.id)}
               />
             ))}
-          </View>
+          </ScrollView>
           <ActionRow label="Save/share Hadith photo card" icon="↗" styles={styles} onPress={() => void shareHadith()} />
           <SectionLabel title="Hadith library" detail={`${filteredHadiths.length} entries`} styles={styles} />
           <TextInput
@@ -1100,7 +1156,7 @@ function createStyles(colors: WorshipPalette) {
     cardAccent: { position: 'absolute', left: 0, top: 17, bottom: 17, width: 3, borderRadius: 2, backgroundColor: colors.gold },
     photoCardEyebrow: { color: '#F3DEAE', fontSize: 9, fontWeight: '700', letterSpacing: 1.2 },
     photoCardTitle: { color: '#FFFFFF', fontSize: 19, fontWeight: '700', marginTop: 12 },
-    photoCardArabic: { color: '#FFFFFF', fontSize: 20, lineHeight: 34, marginTop: 9, textAlign: 'right', writingDirection: 'rtl' },
+    photoCardArabic: { color: '#FFFFFF', fontSize: 21, lineHeight: 42, marginTop: 10, paddingVertical: 2, textAlign: 'right', writingDirection: 'rtl' },
     photoCardTransliteration: { color: '#F3DEAE', fontSize: 10, lineHeight: 16, marginTop: 7 },
     photoCardSummary: { color: '#FFFFFF', fontSize: 13, lineHeight: 20, marginTop: 10 },
     photoCardReference: { color: '#F3DEAE', fontSize: 10, lineHeight: 16, marginTop: 11 },
@@ -1126,6 +1182,7 @@ function createStyles(colors: WorshipPalette) {
     sectionCaption: { color: colors.muted, fontSize: 10, marginTop: 4 },
     searchInput: { minHeight: 44, borderRadius: 12, paddingHorizontal: 12, color: colors.ink, backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, fontSize: 12, marginTop: 8 },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 10, paddingBottom: 3 },
+    photoChipRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, paddingBottom: 3, paddingRight: 8 },
     chip: { maxWidth: 220, minHeight: 32, paddingHorizontal: 11, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceRaised },
     chipSelected: { backgroundColor: colors.accent },
     chipLabel: { color: colors.muted, fontSize: 10, fontWeight: '600' },
