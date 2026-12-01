@@ -283,6 +283,14 @@ function friendlyDate(date: Date, timeZone: string): string {
   }).format(date);
 }
 
+function greetingLabel(date: Date): string {
+  const hour = date.getHours();
+  if (hour < 5) return 'Peaceful night';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 function friendlyError(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
@@ -922,11 +930,21 @@ export default function App() {
         <View style={styles.topBar}>
           {screen === 'Prayer' ? (
             <View style={styles.homeHeader}>
-              <View style={styles.headerTitle}>
-                <Text style={styles.headerTitleText}>Qur'an</Text>
+              <View style={styles.headerGreeting}>
+                <Text style={styles.headerGreetingTitle} numberOfLines={1}>{greetingLabel(now)}</Text>
+                <Text style={styles.headerGreetingDate} numberOfLines={1}>{friendlyDate(now, city.timeZone)}</Text>
               </View>
-              <View style={styles.headerSpacer} />
               <View style={styles.headerActions}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Next prayer ${nextPrayer.name} at ${formatPrayerTime(prayerTimes[nextPrayer.name], city, localDate)}`}
+                  onPress={() => setScreen('PrayerDetails')}
+                  style={styles.nextPrayerPill}
+                >
+                  <Text style={styles.nextPrayerPillText} numberOfLines={1}>
+                    {nextPrayer.name} · {formatPrayerTime(prayerTimes[nextPrayer.name], city, localDate)}
+                  </Text>
+                </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Search Mishkah"
@@ -937,7 +955,6 @@ export default function App() {
                   style={styles.headerActionButton}
                 >
                   <Text style={styles.headerActionGlyph}>⌕</Text>
-                  <Text style={styles.headerActionLabel}>Search</Text>
                 </Pressable>
               </View>
             </View>
@@ -2525,7 +2542,6 @@ function createStyles(colors: Palette) {
       justifyContent: 'space-between',
     },
     homeHeader: { flex: 1, flexDirection: 'row', alignItems: 'center' },
-    headerSpacer: { flex: 1 },
     contextHeader: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
     headerBackButton: { width: 36, height: 40, alignItems: 'center', justifyContent: 'center' },
     headerBackGlyph: { color: colors.accent, fontSize: 30, lineHeight: 34 },
@@ -2560,6 +2576,20 @@ function createStyles(colors: Palette) {
     brandName: { color: colors.ink, fontSize: 19, fontWeight: '700', letterSpacing: 0.1 },
     brandCaption: { color: colors.muted, fontSize: 10, marginTop: 2 },
     headerActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    headerGreeting: { flex: 1, minWidth: 0, paddingRight: 10 },
+    headerGreetingTitle: { color: colors.ink, fontSize: 19, fontWeight: '700', letterSpacing: -0.3 },
+    headerGreetingDate: { color: colors.muted, fontSize: 11, marginTop: 3 },
+    nextPrayerPill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: 'rgba(16, 185, 129, 0.2)',
+      backgroundColor: 'rgba(16, 185, 129, 0.1)',
+    },
+    nextPrayerPillText: { color: '#10b981', fontSize: 12, fontWeight: '700' },
     locationButton: {
       maxWidth: '55%',
       alignItems: 'flex-end',
@@ -2571,8 +2601,6 @@ function createStyles(colors: Palette) {
     profileButton: { minWidth: 43, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
     headerActionButton: { minWidth: 42, alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
     headerActionGlyph: { width: 30, height: 30, borderRadius: 15, textAlign: 'center', textAlignVertical: 'center', overflow: 'hidden', backgroundColor: colors.surfaceRaised, color: colors.accent, fontSize: 17, lineHeight: 30 },
-    streakGlyph: { backgroundColor: colors.goldTint, color: colors.gold },
-    prayerGlyph: { backgroundColor: colors.accent, color: colors.accentInk },
     headerActionLabel: { color: colors.muted, fontSize: 8, fontWeight: '600', marginTop: 2 },
     profileGlyph: {
       width: 31,
