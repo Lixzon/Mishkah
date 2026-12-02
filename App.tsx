@@ -1174,7 +1174,7 @@ function AppContent() {
                   style={StyleSheet.absoluteFill}
                 />
                 <View style={styles.qhdPhotoScrim} />
-                <View style={styles.qhdPhotoContent}>
+                <View style={styles.qhdDailyPhotoContent}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={dailyVerse
@@ -2723,11 +2723,12 @@ function createStyles(colors: Palette) {
     quotePhotoCard: { position: 'relative', overflow: 'hidden', marginTop: 9, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#14201D' },
     qhdPhotoScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5, 15, 13, 0.79)' },
     qhdPhotoContent: { padding: 16 },
+    qhdDailyPhotoContent: { padding: 13 },
     qhdVerse: { paddingBottom: 2 },
-    qhdDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginVertical: 13 },
+    qhdDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginVertical: 8 },
     qhdLowerStack: { flexDirection: 'column', alignItems: 'stretch' },
-    qhdLowerItem: { width: '100%', paddingVertical: 2 },
-    qhdActionRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 },
+    qhdLowerItem: { width: '100%', paddingVertical: 0 },
+    qhdActionRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 4 },
     qhdActionArrow: { color: '#C9E9D1', fontSize: 20, fontWeight: '700', lineHeight: 22 },
     photoCardEyebrow: { color: '#E8D19A', fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
     photoCardTitle: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', lineHeight: 18, marginTop: 8 },
