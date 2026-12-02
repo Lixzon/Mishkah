@@ -10,6 +10,7 @@ import {
   type IslamicDate,
   type UpcomingIslamicEvent,
 } from '../domain/islamicCalendar';
+import type { CalendarReference, EventResource, EventResourceType } from '../data/events';
 import { addCalendarDays } from '../domain/prayer';
 
 interface IslamicCalendarCardProps {
@@ -20,14 +21,10 @@ interface IslamicCalendarCardProps {
   onNotice: (message: string) => void;
 }
 
-interface CalendarReference {
-  label: string;
-  url: string;
-}
-
 interface EventDetails {
   lines: string[];
-  references: CalendarReference[];
+  references: readonly CalendarReference[];
+  resources: readonly EventResource[];
 }
 
 /** Teal accent used on the calendar cards so the countdown reads first. */
@@ -45,20 +42,11 @@ const CALENDAR_PHOTOS = [
   require('../../assets/share-backgrounds/lakeshore.jpg'),
 ] as const;
 
-const EVENT_SUMMARIES: Record<string, string> = {
-  'islamic-new-year': 'The first day of Muharram marks the start of a new Hijri year. The calendar date alone does not prescribe a special act of worship.',
-  ashura: 'Ashura is the tenth day of Muharram. Some Muslims observe fasting on this day; check trusted local guidance for its practice.',
-  'eid-al-fitr': 'The first day of Shawwal follows Ramadan. Its date is an estimate until confirmed by local moon sighting.',
-  'day-of-arafah': 'The ninth day of Dhu al-Hijjah falls during the Hajj season, one day before Eid al-Adha.',
-  'eid-al-adha': 'The tenth day of Dhu al-Hijjah marks Eid al-Adha. Its date is an estimate and can differ with local moon sighting.',
+const RESOURCE_ACTIONS: Record<EventResourceType, { label: string; icon: string }> = {
+  video: { label: 'Watch', icon: '▶' },
+  article: { label: 'Read', icon: '▤' },
+  audio: { label: 'Listen', icon: '♫' },
 };
-
-const RAMADAN_REFERENCES: readonly CalendarReference[] = [
-  { label: 'Qur’an 97:1–5', url: 'https://quran.com/97/1-5' },
-  { label: 'Sahih al-Bukhari 2017', url: 'https://sunnah.com/bukhari:2017' },
-  { label: 'Sahih al-Bukhari 2024', url: 'https://sunnah.com/bukhari:2024' },
-  { label: 'Sahih al-Bukhari 2026', url: 'https://sunnah.com/bukhari:2026' },
-];
 
 function formatGregorianDate(date: string): string {
   return new Intl.DateTimeFormat(undefined, {
@@ -69,39 +57,41 @@ function formatGregorianDate(date: string): string {
 
 function eventDetails(event: UpcomingIslamicEvent): EventDetails {
   const hijriDate = `${event.hijriDay} ${HIJRI_MONTHS[event.hijriMonth - 1]} ${event.hijriYear} AH`;
-  if (event.id !== 'ramadan') {
-    return {
-      lines: [
-        EVENT_SUMMARIES[event.id] ?? 'An estimated date in the Hijri calendar.',
-        `Hijri date: ${hijriDate}.`,
-        `Estimated Gregorian date: ${formatGregorianDate(event.date)}.`,
-      ],
-      references: [],
-    };
-  }
+  const dateDetails = event.id === 'ramadan'
+    ? (() => {
+      const ramadan = getRamadanCalendarDates(event.date);
+      const oddNightDates = ramadan.oddNights
+        .map(({ hijriDay, beginsAt }) => `Night of ${hijriDay} Ramadan · sunset ${formatGregorianDate(beginsAt)}`)
+        .join('; ');
+      const firstFinalNight = ramadan.finalTenNights[0];
+      return [
+        `First fast: 1 Ramadan · ${formatGregorianDate(ramadan.firstFast)} (estimated). Ramadan begins at sunset on ${formatGregorianDate(addCalendarDays(ramadan.firstFast, -1))}.`,
+        `Last fast: ${ramadan.finalHijriDay} Ramadan · ${formatGregorianDate(ramadan.lastFast)} (estimated). Ramadan ends at sunset that day.`,
+        `Final ten nights: Ramadan ${firstFinalNight?.hijriDay ?? '21'}–${ramadan.finalHijriDay}. Each night begins at sunset on the previous Gregorian date.`,
+        `Estimated odd nights: ${oddNightDates}.`,
+      ];
+    })()
+    : [];
 
-  const ramadan = getRamadanCalendarDates(event.date);
-  const oddNightDates = ramadan.oddNights
-    .map(({ hijriDay, beginsAt }) => `Night of ${hijriDay} Ramadan · sunset ${formatGregorianDate(beginsAt)}`)
-    .join('; ');
-  const firstFinalNight = ramadan.finalTenNights[0];
   return {
     lines: [
-      `First fast: 1 Ramadan · ${formatGregorianDate(ramadan.firstFast)} (estimated). Ramadan begins at sunset on ${formatGregorianDate(addCalendarDays(ramadan.firstFast, -1))}.`,
-      `Last fast: ${ramadan.finalHijriDay} Ramadan · ${formatGregorianDate(ramadan.lastFast)} (estimated). Ramadan ends at sunset that day.`,
-      `Eid al-Fitr: 1 Shawwal · ${formatGregorianDate(ramadan.eidAlFitr)} (estimated).`,
-      `Final ten nights: Ramadan ${firstFinalNight?.hijriDay ?? '21'}–${ramadan.finalHijriDay}. Each night begins at sunset on the previous Gregorian date.`,
-      'Laylat al-Qadr is sought in the odd nights of the final ten; its exact night is not known in advance.',
-      `Estimated odd nights: ${oddNightDates}.`,
-      'The Prophet ﷺ increased worship in the last ten nights, and practiced i‘tikaf during them.',
+      event.summary,
+      ...event.details,
+      `Hijri date: ${hijriDate}.`,
+      `Estimated Gregorian date: ${formatGregorianDate(event.date)}.`,
+      ...dateDetails,
     ],
-    references: [...RAMADAN_REFERENCES],
+    references: event.references,
+    resources: event.resources,
   };
 }
 
 function makeShareText(event: UpcomingIslamicEvent, details: EventDetails, cityName: string): string {
   const references = details.references.length
     ? `\n\nSources:\n${details.references.map(({ label, url }) => `${label}: ${url}`).join('\n')}`
+    : '';
+  const resources = details.resources.length
+    ? `\n\nLearn more:\n${details.resources.map(({ type, url }) => `${RESOURCE_ACTIONS[type].label}: ${url}`).join('\n')}`
     : '';
   return [
     `Mishkah · Islamic calendar`,
@@ -110,7 +100,7 @@ function makeShareText(event: UpcomingIslamicEvent, details: EventDetails, cityN
     ...details.lines,
     `Countdown: ${event.daysUntil === 0 ? 'Today' : `In ${event.daysUntil} days`}.`,
     `Dates are estimates for ${cityName} and may differ by local moon sighting.`,
-  ].join('\n') + references;
+  ].join('\n') + references + resources;
 }
 
 function escapeXml(value: string): string {
@@ -343,6 +333,14 @@ export function IslamicCalendarCard({
     }
   };
 
+  const openResource = async (resource: EventResource) => {
+    try {
+      await Linking.openURL(resource.url);
+    } catch (openError) {
+      onNotice(`Could not open the ${RESOURCE_ACTIONS[resource.type].label.toLowerCase()} resource: ${openError instanceof Error ? openError.message : 'link handling is unavailable'}`);
+    }
+  };
+
   return (
     <View style={styles.calendarCard}>
       <Image source={CALENDAR_PHOTOS[(photoIndex + 8) % CALENDAR_PHOTOS.length]} resizeMode="cover" style={StyleSheet.absoluteFill} />
@@ -448,6 +446,25 @@ export function IslamicCalendarCard({
                         ))}
                       </View>
                     ) : null}
+                    {details.resources.length ? (
+                      <View style={styles.resourceRow}>
+                        {details.resources.map((resource) => {
+                          const action = RESOURCE_ACTIONS[resource.type];
+                          return (
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`${action.label} learning resource for ${expandedEvent.title}`}
+                              key={`${resource.type}:${resource.url}`}
+                              onPress={() => void openResource(resource)}
+                              style={styles.resourceButton}
+                            >
+                              <Text style={styles.resourceIcon}>{action.icon}</Text>
+                              <Text style={styles.resourceLabel}>{action.label}</Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -526,6 +543,10 @@ const styles = StyleSheet.create({
   actionText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
   references: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   referenceText: { color: '#F4E2B9', fontSize: 10, fontWeight: '700', paddingVertical: 3 },
+  resourceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
+  resourceButton: { minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 18, borderWidth: 1, borderColor: 'rgba(255,255,255,0.36)', backgroundColor: 'rgba(255,255,255,0.12)' },
+  resourceIcon: { color: '#F4E2B9', fontSize: 12, fontWeight: '700' },
+  resourceLabel: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
   countdownCapture: {
     position: 'absolute',
     left: -10000,

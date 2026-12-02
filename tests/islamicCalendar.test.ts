@@ -6,6 +6,7 @@ import {
   getUpcomingIslamicEvents,
   HIJRI_MONTHS,
 } from '../src/domain/islamicCalendar';
+import { ISLAMIC_EVENTS } from '../src/data/events';
 
 describe('offline Islamic calendar', () => {
   it('returns a valid Hijri date and calendar source', () => {
@@ -40,6 +41,26 @@ describe('offline Islamic calendar', () => {
     assert.equal(getIslamicDate(dates.lastFast).day, dates.finalHijriDay);
     assert.equal(getIslamicDate(dates.eidAlFitr).month, 10);
     assert.equal(getIslamicDate(dates.eidAlFitr).day, 1);
+  });
+
+  it('keeps Ramadan and Eid details event-specific and includes typed resources', () => {
+    const ramadan = ISLAMIC_EVENTS.find((event) => event.id === 'ramadan');
+    const eid = ISLAMIC_EVENTS.find((event) => event.id === 'eid-al-fitr');
+    assert.ok(ramadan);
+    assert.ok(eid);
+
+    const ramadanContent = `${ramadan.summary} ${ramadan.details.join(' ')}`;
+    const eidContent = `${eid.summary} ${eid.details.join(' ')}`;
+    assert.match(ramadanContent, /fasting/i);
+    assert.match(ramadanContent, /Laylat al-Qadr/i);
+    assert.match(ramadanContent, /2:183/);
+    assert.doesNotMatch(ramadanContent, /Eid al-Fitr/i);
+    assert.match(eidContent, /Eid al-Fitr/i);
+
+    for (const resource of [...ramadan.resources, ...eid.resources]) {
+      assert.match(resource.url, /^https:\/\//);
+      assert.ok(['video', 'article', 'audio'].includes(resource.type));
+    }
   });
 
   it('rejects invalid limits and malformed input dates', () => {

@@ -56,8 +56,8 @@ import {
 import {
   getIslamicDate,
   getUpcomingIslamicEvents,
-  ISLAMIC_EVENTS,
 } from './src/domain/islamicCalendar';
+import { ISLAMIC_EVENTS } from './src/data/events';
 import {
   installUnhandledExceptionRecorder,
 } from './src/services/diagnostics';
@@ -448,6 +448,11 @@ function AppContent() {
   const contentScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const screenMotion = useRef(new Animated.Value(1)).current;
   const screenRise = useRef(screenMotion.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })).current;
+  const [homeChromeVisible, setHomeChromeVisible] = useState(true);
+  const homeChromeVisibleRef = useRef(true);
+  const homeChromeMotion = useRef(new Animated.Value(1)).current;
+  const homeChromeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastHomeScrollOffset = useRef(0);
   const [appState, setAppState] = useState(
     AppState.currentState == null || AppState.currentState === 'active' ? 'active' : 'background',
   );
@@ -474,9 +479,69 @@ function AppContent() {
   const theme = preferences.theme;
   const palette = PALETTES[theme];
   const styles = useMemo(() => createStyles(palette), [palette]);
+  const topBarHeight = Platform.OS === 'android'
+    ? Math.max(NativeStatusBar.currentHeight ?? 0, 10) + 56
+    : 76;
   const city =
     getCity(preferences.selectedCityId) ??
     getCity(DEFAULT_PREFERENCES.selectedCityId);
+
+  const updateHomeChromeVisibility = useCallback((visible: boolean, autoHide = true) => {
+    if (homeChromeTimer.current) {
+      clearTimeout(homeChromeTimer.current);
+      homeChromeTimer.current = null;
+    }
+
+    if (homeChromeVisibleRef.current !== visible) {
+      homeChromeVisibleRef.current = visible;
+      setHomeChromeVisible(visible);
+      Animated.timing(homeChromeMotion, {
+        toValue: visible ? 1 : 0,
+        duration: 260,
+        easing: Easing.inOut(Easing.ease),
+        useNativeDriver: false,
+      }).start();
+    }
+
+    if (visible && autoHide && screen === 'Prayer') {
+      homeChromeTimer.current = setTimeout(() => {
+        homeChromeTimer.current = null;
+        updateHomeChromeVisibility(false, false);
+      }, 5000);
+    }
+  }, [homeChromeMotion, screen]);
+
+  const toggleHomeChrome = useCallback(() => {
+    if (screen === 'Prayer') {
+      updateHomeChromeVisibility(!homeChromeVisibleRef.current);
+    }
+  }, [screen, updateHomeChromeVisibility]);
+
+  const handleHomeScroll = useCallback((offset: number) => {
+    if (screen !== 'Prayer') return;
+
+    const previousOffset = lastHomeScrollOffset.current;
+    lastHomeScrollOffset.current = offset;
+
+    if (offset <= 0 || offset < previousOffset - 4) {
+      updateHomeChromeVisibility(true);
+    } else if (offset > previousOffset + 4) {
+      updateHomeChromeVisibility(false, false);
+    } else if (homeChromeVisibleRef.current) {
+      updateHomeChromeVisibility(true);
+    }
+  }, [screen, updateHomeChromeVisibility]);
+
+  useEffect(() => {
+    lastHomeScrollOffset.current = 0;
+    updateHomeChromeVisibility(true);
+    return () => {
+      if (homeChromeTimer.current) {
+        clearTimeout(homeChromeTimer.current);
+        homeChromeTimer.current = null;
+      }
+    };
+  }, [screen, updateHomeChromeVisibility]);
 
   useEffect(() => {
     let active = true;
@@ -980,6 +1045,27 @@ function AppContent() {
           </View>
         ) : null}
         <View style={[styles.mainColumn, isWideLayout && styles.mainColumnWide]}>
+        <Animated.View
+          accessibilityElementsHidden={!homeChromeVisible}
+          importantForAccessibility={homeChromeVisible ? 'auto' : 'no-hide-descendants'}
+          pointerEvents={homeChromeVisible ? 'auto' : 'none'}
+          style={[
+            styles.homeChromeClip,
+            {
+              height: homeChromeMotion.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, topBarHeight],
+              }),
+              opacity: homeChromeMotion,
+              transform: [{
+                translateY: homeChromeMotion.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [-12, 0],
+                }),
+              }],
+            },
+          ]}
+        >
         <View style={styles.topBar}>
           {screen === 'Prayer' ? (
             <View style={styles.homeHeader}>
@@ -1130,9 +1216,13 @@ function AppContent() {
             </>
           )}
         </View>
+        </Animated.View>
 
         <ScrollView
           ref={contentScrollRef}
+          onScroll={(event) => handleHomeScroll(event.nativeEvent.contentOffset.y)}
+          onTouchStart={toggleHomeChrome}
+          scrollEventThrottle={16}
           style={styles.contentScroll}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -2179,6 +2269,27 @@ function AppContent() {
           onNotice={setNotice}
         />
         {!isWideLayout ? (
+        <Animated.View
+          accessibilityElementsHidden={!homeChromeVisible}
+          importantForAccessibility={homeChromeVisible ? 'auto' : 'no-hide-descendants'}
+          pointerEvents={homeChromeVisible ? 'auto' : 'none'}
+          style={[
+            styles.homeChromeClip,
+            {
+              height: homeChromeMotion.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, 78],
+              }),
+              opacity: homeChromeMotion,
+              transform: [{
+                translateY: homeChromeMotion.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [12, 0],
+                }),
+              }],
+            },
+          ]}
+        >
         <View style={styles.bottomNav}>
           {PRIMARY_TABS.map((tab) => {
             const active = isPrimaryTabActive(tab.screen, screen);
@@ -2206,6 +2317,7 @@ function AppContent() {
             );
           })}
         </View>
+        </Animated.View>
         ) : null}
         </View>
       </View>
@@ -2586,6 +2698,7 @@ function createStyles(colors: Palette) {
     },
     mainColumn: { flex: 1, minWidth: 0, minHeight: 0, width: '100%' },
     mainColumnWide: { maxWidth: 1180, width: '100%', alignSelf: 'stretch' },
+    homeChromeClip: { overflow: 'hidden' },
     desktopSidebar: {
       width: 218,
       paddingHorizontal: 13,

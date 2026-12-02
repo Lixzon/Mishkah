@@ -1,17 +1,14 @@
 import { addCalendarDays } from './prayer';
+import { ISLAMIC_EVENTS, type IslamicEvent } from '../data/events';
+
+export { ISLAMIC_EVENTS } from '../data/events';
+export type { IslamicEvent } from '../data/events';
 
 export interface IslamicDate {
   year: number;
   month: number;
   day: number;
   calendar: 'islamic-umalqura' | 'islamic-civil';
-}
-
-export interface IslamicEvent {
-  id: string;
-  title: string;
-  hijriMonth: number;
-  hijriDay: number;
 }
 
 export interface UpcomingIslamicEvent extends IslamicEvent {
@@ -48,15 +45,6 @@ export const HIJRI_MONTHS = [
   'Dhu al-Qi’dah',
   'Dhu al-Hijjah',
 ] as const;
-
-export const ISLAMIC_EVENTS: readonly IslamicEvent[] = [
-  { id: 'islamic-new-year', title: 'Islamic New Year', hijriMonth: 1, hijriDay: 1 },
-  { id: 'ashura', title: 'Day of Ashura', hijriMonth: 1, hijriDay: 10 },
-  { id: 'ramadan', title: 'Ramadan begins', hijriMonth: 9, hijriDay: 1 },
-  { id: 'eid-al-fitr', title: 'Eid al-Fitr', hijriMonth: 10, hijriDay: 1 },
-  { id: 'day-of-arafah', title: 'Day of Arafah', hijriMonth: 12, hijriDay: 9 },
-  { id: 'eid-al-adha', title: 'Eid al-Adha', hijriMonth: 12, hijriDay: 10 },
-];
 
 const FORMATTERS = (['islamic-umalqura', 'islamic-civil'] as const)
   .flatMap((calendar) => {
