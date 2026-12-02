@@ -43,19 +43,24 @@ describe('offline Islamic calendar', () => {
     assert.equal(getIslamicDate(dates.eidAlFitr).day, 1);
   });
 
-  it('keeps Ramadan and Eid details event-specific and includes typed resources', () => {
+  it('keeps short summaries separate from event details and includes resource links', () => {
     const ramadan = ISLAMIC_EVENTS.find((event) => event.id === 'ramadan');
     const eid = ISLAMIC_EVENTS.find((event) => event.id === 'eid-al-fitr');
     assert.ok(ramadan);
     assert.ok(eid);
 
-    const ramadanContent = `${ramadan.summary} ${ramadan.details.join(' ')}`;
-    const eidContent = `${eid.summary} ${eid.details.join(' ')}`;
+    const ramadanContent = `${ramadan.summary} ${ramadan.fullDetails.join(' ')}`;
+    const eidContent = `${eid.summary} ${eid.fullDetails.join(' ')}`;
     assert.match(ramadanContent, /fasting/i);
     assert.match(ramadanContent, /Laylat al-Qadr/i);
     assert.match(ramadanContent, /2:183/);
     assert.doesNotMatch(ramadanContent, /Eid al-Fitr/i);
     assert.match(eidContent, /Eid al-Fitr/i);
+    for (const event of ISLAMIC_EVENTS) {
+      assert.ok(event.summary.split(/[.!?]+/).filter(Boolean).length <= 3);
+      assert.match(event.youtubeUrl, /^https:\/\//);
+      assert.match(event.articleUrl, /^https:\/\//);
+    }
 
     for (const resource of [...ramadan.resources, ...eid.resources]) {
       assert.match(resource.url, /^https:\/\//);

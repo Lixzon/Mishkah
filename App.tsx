@@ -55,6 +55,7 @@ import {
 } from './src/domain/prayer';
 import {
   getIslamicDate,
+  getRamadanCalendarDates,
   getUpcomingIslamicEvents,
 } from './src/domain/islamicCalendar';
 import { ISLAMIC_EVENTS } from './src/data/events';
@@ -147,6 +148,7 @@ const FASTING_GUIDANCE = [
     source: 'Sahih al-Bukhari 1976 · Sahih Muslim 1159',
   },
 ] as const;
+const RAMADAN_FULL_DETAILS = ISLAMIC_EVENTS.find((event) => event.id === 'ramadan')?.fullDetails ?? [];
 
 function isPrimaryTabActive(tab: PrimaryScreen, screen: Screen): boolean {
   switch (tab) {
@@ -664,6 +666,10 @@ function AppContent() {
       };
     }
   }, [localDate]);
+  const ramadanCalendarDates = useMemo(() => {
+    const ramadanEvent = islamicCalendar?.events.find((event) => event.id === 'ramadan');
+    return ramadanEvent ? getRamadanCalendarDates(ramadanEvent.date) : null;
+  }, [islamicCalendar]);
   const dailyQhd = getDailyQhdReminder(now);
   const dailyReflection = HOME_REFLECTIONS[dailyQhd.theme.id];
   const weeklySurah = WEEKLY_SURAH_SPOTLIGHTS[weeklySpotlightIndex(now)];
@@ -1510,7 +1516,14 @@ function AppContent() {
                     error={islamicCalendar?.error ?? ''}
                     events={islamicCalendar?.events ?? []}
                     onNotice={setNotice}
-                    onGlobalScroll={handleGlobalScroll}
+                    onReadMore={(event) => {
+                      if (event.id === 'ramadan') {
+                        setScreen('Fasting');
+                        return;
+                      }
+                      setWorshipTab('Archives');
+                      setScreen('Worship');
+                    }}
                   />
                   <View style={styles.sectionHeading}>
                     <View>
@@ -1860,6 +1873,29 @@ function AppContent() {
                   A flexible Sunnah-inspired checklist, kept private and saved on this device.
                 </Text>
               </View>
+              {RAMADAN_FULL_DETAILS.length ? (
+                <View style={styles.routineCard}>
+                  <Text style={styles.routineEyebrow}>RAMADAN GUIDE</Text>
+                  <Text style={styles.routineTitle}>A little more to know.</Text>
+                  {RAMADAN_FULL_DETAILS.map((detail) => (
+                    <Text key={detail} style={styles.routineBody}>{detail}</Text>
+                  ))}
+                  {ramadanCalendarDates ? (
+                    <View>
+                      <Text style={styles.routineBody}>
+                        Estimated first fast: {friendlyDate(new Date(`${ramadanCalendarDates.firstFast}T12:00:00Z`), 'UTC')}.
+                        Estimated last fast: {friendlyDate(new Date(`${ramadanCalendarDates.lastFast}T12:00:00Z`), 'UTC')}.
+                        Dates may differ by local moon sighting.
+                      </Text>
+                      {ramadanCalendarDates.oddNights.map((night) => (
+                        <Text key={night.hijriDay} style={styles.routineBody}>
+                          Night {night.hijriDay} Ramadan begins at sunset on {friendlyDate(new Date(`${night.beginsAt}T12:00:00Z`), 'UTC')}.
+                        </Text>
+                      ))}
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
               <View style={styles.routineCard}>
                 <View style={styles.routineIcon}>
                   <Text style={styles.routineIconText}>☾</Text>
