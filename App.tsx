@@ -1,7 +1,17 @@
 import { StatusBar } from 'expo-status-bar';
 import Constants from 'expo-constants';
 import * as SplashScreen from 'expo-splash-screen';
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import {
+  Component,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ErrorInfo,
+  type ReactNode,
+} from 'react';
 import {
   Alert,
   ActivityIndicator,
@@ -347,6 +357,49 @@ const WEEKLY_SURAH_SPOTLIGHTS = [
   { surah: 103, name: 'Al-Asr', range: '1–3', note: 'A concise reminder of faith, good deeds, truth, and patience.' },
 ] as const;
 
+class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: Error, errorInfo: ErrorInfo) {
+    console.error('Mishkah render error:', error, errorInfo);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={errorBoundaryStyles.container}>
+          <Text style={errorBoundaryStyles.message}>
+            Something went wrong. Please restart the app.
+          </Text>
+        </View>
+      );
+    }
+
+    return this.props.children;
+  }
+}
+
+const errorBoundaryStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: '#101B1D',
+  },
+  message: {
+    maxWidth: 360,
+    color: '#FFFFFF',
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
+  },
+});
+
 function chooseHomePhotoIndex(previousIndex?: number): number {
   if (previousIndex !== undefined) {
     const offset = 1 + Math.floor(Math.random() * (HOME_PHOTO_SOURCES.length - 1));
@@ -384,7 +437,7 @@ function weeklySpotlightIndex(date = new Date()): number {
   return Math.floor(monday / (7 * dayMs)) % WEEKLY_SURAH_SPOTLIGHTS.length;
 }
 
-export default function App() {
+function AppContent() {
   const { width: windowWidth } = useWindowDimensions();
   const isWideLayout = Platform.OS === 'web' && windowWidth >= 768;
   const [preferences, setPreferences] = useState<AppPreferences>(DEFAULT_PREFERENCES);
@@ -1157,9 +1210,10 @@ export default function App() {
                     )}
                   </Pressable>
                   <View style={styles.qhdDivider} />
-                  <View style={styles.qhdLowerRow}>
+                  <View style={styles.qhdLowerStack}>
                     <Pressable
                       accessibilityRole="button"
+                      accessibilityLabel="Open Hadith in Library"
                       onPress={() => {
                         setWorshipTab('Hadith');
                         setScreen('Worship');
@@ -1169,11 +1223,14 @@ export default function App() {
                       <Text style={styles.photoCardEyebrow}>HADITH · {dailyQhd.hadith.reference}</Text>
                       <Text numberOfLines={2} style={styles.photoCardTitle}>{dailyQhd.hadith.title}</Text>
                       <Text numberOfLines={3} style={styles.photoCardBody}>{dailyQhd.hadith.summary}</Text>
-                      <Text style={styles.photoCardLink}>Read in Library ›</Text>
+                      <View style={styles.qhdActionRow}>
+                        <Text style={styles.qhdActionArrow}>›</Text>
+                      </View>
                     </Pressable>
-                    <View style={styles.qhdVerticalDivider} />
+                    <View style={styles.qhdDivider} />
                     <Pressable
                       accessibilityRole="button"
+                      accessibilityLabel="Open Du'a in Library"
                       onPress={() => {
                         setWorshipTab('Duas');
                         setScreen('Worship');
@@ -1184,7 +1241,9 @@ export default function App() {
                       <Text numberOfLines={2} style={styles.photoCardTitle}>{dailyQhd.dua.title}</Text>
                       <Text numberOfLines={2} style={styles.photoCardArabic}>{dailyQhd.dua.arabic}</Text>
                       <Text numberOfLines={3} style={styles.photoCardBody}>{dailyQhd.dua.meaning}</Text>
-                      <Text style={styles.photoCardLink}>Read in Library ›</Text>
+                      <View style={styles.qhdActionRow}>
+                        <Text style={styles.qhdActionArrow}>›</Text>
+                      </View>
                     </Pressable>
                   </View>
                 </View>
@@ -2359,6 +2418,14 @@ export default function App() {
   );
 }
 
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppContent />
+    </ErrorBoundary>
+  );
+}
+
 function ToggleRow({
   label,
   detail,
@@ -2586,10 +2653,10 @@ function createStyles(colors: Palette) {
       paddingVertical: 7,
       borderRadius: 20,
       borderWidth: 1,
-      borderColor: 'rgba(16, 185, 129, 0.2)',
-      backgroundColor: 'rgba(16, 185, 129, 0.1)',
+      borderColor: `${colors.accent}55`,
+      backgroundColor: `${colors.accent}18`,
     },
-    nextPrayerPillText: { color: '#10b981', fontSize: 12, fontWeight: '700' },
+    nextPrayerPillText: { color: colors.accent, fontSize: 12, fontWeight: '700' },
     locationButton: {
       maxWidth: '55%',
       alignItems: 'flex-end',
@@ -2652,15 +2719,16 @@ function createStyles(colors: Palette) {
     contentScroll: { flex: 1, minHeight: 0 },
     contentMotion: { flexGrow: 1 },
     content: { paddingHorizontal: 20, paddingTop: 7, paddingBottom: 32 },
-    qhdPhotoCard: { position: 'relative', overflow: 'hidden', marginTop: 9, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#14201D' },
+    qhdPhotoCard: { position: 'relative', overflow: 'hidden', marginTop: 9, borderRadius: 16, borderWidth: 1, borderColor: `${colors.line}CC`, backgroundColor: `${colors.surface}E6` },
     quotePhotoCard: { position: 'relative', overflow: 'hidden', marginTop: 9, borderRadius: 19, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', backgroundColor: '#14201D' },
     qhdPhotoScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5, 15, 13, 0.79)' },
     qhdPhotoContent: { padding: 16 },
     qhdVerse: { paddingBottom: 2 },
     qhdDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginVertical: 13 },
-    qhdLowerRow: { flexDirection: 'row', alignItems: 'stretch', gap: 11 },
-    qhdLowerItem: { flex: 1, minWidth: 0, paddingVertical: 2 },
-    qhdVerticalDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.25)' },
+    qhdLowerStack: { flexDirection: 'column', alignItems: 'stretch' },
+    qhdLowerItem: { width: '100%', paddingVertical: 2 },
+    qhdActionRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 8 },
+    qhdActionArrow: { color: '#C9E9D1', fontSize: 20, fontWeight: '700', lineHeight: 22 },
     photoCardEyebrow: { color: '#E8D19A', fontSize: 9, fontWeight: '700', letterSpacing: 0.8 },
     photoCardTitle: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', lineHeight: 18, marginTop: 8 },
     photoCardBody: { color: 'rgba(255,255,255,0.88)', fontSize: 11, lineHeight: 17, marginTop: 7 },
