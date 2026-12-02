@@ -474,10 +474,20 @@ function AppContent() {
   const [reportBusy, setReportBusy] = useState(false);
   const [syncState, setSyncState] = useState<SyncState | null>(null);
   const [dailyVerse, setDailyVerse] = useState<DailyVerse | null>(null);
+  const [showLearnMore, setShowLearnMore] = useState(false);
   const [dailyVerseError, setDailyVerseError] = useState('');
   const [refreshingHome, setRefreshingHome] = useState(false);
   const [homePhotoIndex, setHomePhotoIndex] = useState(initialHomePhotoIndex);
   const [journeyStory, setJourneyStory] = useState<(typeof STORIES)[number] | null>(null);
+
+  const openDailyVerseTafsir = async () => {
+    setShowLearnMore(false);
+    try {
+      await Linking.openURL('https://quran.com/');
+    } catch (error) {
+      setNotice(`Could not open tafsir: ${error instanceof Error ? error.message : 'link handling is unavailable'}`);
+    }
+  };
 
   const theme = preferences.theme;
   const palette = PALETTES[theme];
@@ -1304,6 +1314,19 @@ function AppContent() {
                       </>
                     )}
                   </Pressable>
+                  {dailyVerse ? (
+                    <View style={styles.qhdVerseActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Open deeper meaning for the daily verse"
+                        onPress={() => setShowLearnMore(true)}
+                        style={styles.qhdInfoButton}
+                      >
+                        <Text style={styles.qhdInfoIcon}>ℹ️</Text>
+                        <Text style={styles.qhdInfoText}>Deeper Meaning</Text>
+                      </Pressable>
+                    </View>
+                  ) : null}
                   <View style={styles.qhdDivider} />
                   <View style={styles.qhdLowerStack}>
                     <Pressable
@@ -2364,6 +2387,44 @@ function AppContent() {
       </View>
 
       <Modal
+        animationType="fade"
+        onRequestClose={() => setShowLearnMore(false)}
+        transparent
+        visible={showLearnMore}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close deeper meaning"
+            onPress={() => setShowLearnMore(false)}
+            style={StyleSheet.absoluteFill}
+          />
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Deeper Meaning</Text>
+            <Text style={styles.modalMessage}>
+              This verse reminds us of Allah's mercy and the importance of turning back to Him in repentance.
+            </Text>
+            <View style={styles.deeperMeaningActions}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void openDailyVerseTafsir()}
+                style={styles.deeperMeaningPrimary}
+              >
+                <Text style={styles.deeperMeaningPrimaryText}>Read More Tafsir</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setShowLearnMore(false)}
+                style={styles.deeperMeaningClose}
+              >
+                <Text style={styles.textLink}>Close</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
         animationType="slide"
         onRequestClose={() => setProfileModalVisible(false)}
         transparent
@@ -2879,6 +2940,21 @@ function createStyles(colors: Palette) {
     qhdPhotoContent: { padding: 16 },
     qhdDailyPhotoContent: { padding: 13 },
     qhdVerse: { paddingBottom: 2 },
+    qhdVerseActions: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 4 },
+    qhdInfoButton: {
+      minHeight: 36,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingHorizontal: 11,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: `${colors.accent}66`,
+      backgroundColor: `${colors.accent}22`,
+    },
+    qhdInfoIcon: { color: colors.accent, fontSize: 13 },
+    qhdInfoText: { color: '#FFFFFF', fontSize: 10, fontWeight: '700' },
     qhdDivider: { height: 1, backgroundColor: 'rgba(255,255,255,0.25)', marginVertical: 8 },
     qhdLowerStack: { flexDirection: 'column', alignItems: 'stretch' },
     qhdLowerItem: { width: '100%', paddingVertical: 0 },
@@ -3515,6 +3591,26 @@ function createStyles(colors: Palette) {
       marginBottom: 10,
     },
     modalActions: { width: '100%', flexDirection: 'row', gap: 10, marginTop: 8 },
+    deeperMeaningActions: { width: '100%', flexDirection: 'row', gap: 10, marginTop: 8 },
+    deeperMeaningPrimary: {
+      flex: 1,
+      minHeight: 43,
+      borderRadius: 13,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+    },
+    deeperMeaningPrimaryText: { color: colors.accentInk, fontSize: 11, fontWeight: '700', textAlign: 'center' },
+    deeperMeaningClose: {
+      flex: 1,
+      minHeight: 43,
+      borderRadius: 13,
+      borderWidth: 1,
+      borderColor: colors.line,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     modalSecondaryButton: {
       flex: 1,
       minHeight: 43,
