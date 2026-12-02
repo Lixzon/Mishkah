@@ -23,6 +23,7 @@ import {
 } from 'react-native';
 import { ARCHIVE_CATEGORIES, ISLAMIC_ARCHIVE, searchIslamicArchive } from '../domain/archives';
 import type { AdhkarEntry, DuaEntry } from '../domain/adhkar';
+import { NAMES_OF_ALLAH } from '../data/namesOfAllah';
 import { EVENING_ADHKAR, HISN_AL_MUSLIM_DUAS, MORNING_ADHKAR, searchDuas } from '../domain/adhkar';
 import {
   HADITH_COLLECTIONS,
@@ -49,7 +50,7 @@ import { getReciterAudioUrl, QURAN_RECITERS } from '../domain/reciters';
 import { StoriesHub } from './StoriesHub';
 import type { GlobalScrollHandler } from './scroll';
 
-export type WorshipTab = 'Hadith' | 'Sayings' | 'Tasbeeh' | 'Adhkar' | 'Duas' | 'Reciters' | 'Archives';
+export type WorshipTab = 'Hadith' | 'Sayings' | 'Tasbeeh' | 'Adhkar' | 'Duas' | 'Reciters' | 'Archives' | 'Names of Allah';
 type Period = 'morning' | 'evening';
 
 export interface WorshipPalette {
@@ -79,7 +80,7 @@ interface WorshipHubProps {
   onGlobalScroll: GlobalScrollHandler;
 }
 
-const TABS: readonly WorshipTab[] = ['Hadith', 'Sayings', 'Tasbeeh', 'Adhkar', 'Duas', 'Reciters', 'Archives'];
+const TABS: readonly WorshipTab[] = ['Hadith', 'Sayings', 'Tasbeeh', 'Adhkar', 'Duas', 'Reciters', 'Archives', 'Names of Allah'];
 const LIBRARY_SEARCH_PLACEHOLDERS: Record<WorshipTab, string> = {
   Hadith: 'Search Hadith, topics, or sources',
   Sayings: 'Search sayings or sources',
@@ -88,6 +89,7 @@ const LIBRARY_SEARCH_PLACEHOLDERS: Record<WorshipTab, string> = {
   Duas: 'Search supplications',
   Reciters: 'Search reciters',
   Archives: 'Search stories or archive sources',
+  'Names of Allah': 'Search names or meanings',
 };
 const HADITH_COLLECTION_OPTIONS = [
   { id: 'all', label: 'All collections' },
@@ -316,6 +318,8 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
   const filteredReciters = QURAN_RECITERS.filter((reciter) =>
     matchesLibraryQuery(reciter.label, reciter.arabicName));
   const filteredArchive = searchIslamicArchive(libraryQuery, archiveCategory);
+  const filteredNamesOfAllah = NAMES_OF_ALLAH.filter((name) =>
+    matchesLibraryQuery(name.arabic, name.transliteration, name.meaning));
 
   const renderPhotoSummaryCard = ({
     source,
@@ -620,6 +624,7 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
               <View style={styles.cardAccent} />
               <Text style={styles.photoCardEyebrow}>DAILY HADITH SUMMARY</Text>
               <Text style={styles.photoCardTitle}>{dailyHadith.title}</Text>
+              {dailyHadith.arabicText ? <Text style={styles.photoCardHadithArabic}>{dailyHadith.arabicText}</Text> : null}
               <Text style={styles.photoCardSummary}>{dailyHadith.summary}</Text>
               <Text style={styles.photoCardReference}>{dailyHadith.reference}</Text>
               <Text style={styles.photoCardDisclosure}>Teaching summary, not a verbatim translation · Tap for details</Text>
@@ -673,12 +678,31 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
               >
                 <View style={styles.listCopy}>
                   <Text style={styles.listTitle}>{entry.title}</Text>
+                  {entry.arabicText ? <Text style={styles.hadithListArabic}>{entry.arabicText}</Text> : null}
+                  <Text style={styles.hadithListTranslation}>{entry.summary}</Text>
                   <Text style={styles.listSubtitle}>{entry.reference}</Text>
                 </View>
                 <Text style={styles.listArrow}>{selectedHadithId === entry.id ? '●' : '›'}</Text>
               </Pressable>
             ))}
             {!filteredHadiths.length ? <EmptyState text="No Hadith matches this search." styles={styles} /> : null}
+          </View>
+        </>
+      ) : null}
+
+      {tab === 'Names of Allah' ? (
+        <>
+          <Text style={styles.bodyText}>Explore the first ten of the beautiful names of Allah.</Text>
+          <View style={styles.namesGrid}>
+            {filteredNamesOfAllah.map((name) => (
+              <View key={name.id} style={styles.nameCard}>
+                <Text style={styles.nameNumber}>{String(name.id).padStart(2, '0')}</Text>
+                <Text style={styles.nameArabic}>{name.arabic}</Text>
+                <Text style={styles.nameTransliteration}>{name.transliteration}</Text>
+                <Text style={styles.nameMeaning}>{name.meaning}</Text>
+              </View>
+            ))}
+            {!filteredNamesOfAllah.length ? <EmptyState text="No names match this search." styles={styles} /> : null}
           </View>
         </>
       ) : null}
@@ -1162,6 +1186,7 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
           <View style={styles.detailDialog}>
             <Text style={styles.eyebrow}>{hadithDetail.chapter.toUpperCase()}</Text>
             <Text style={styles.detailTitle}>{hadithDetail.title}</Text>
+            {hadithDetail.arabicText ? <Text style={styles.hadithDetailArabic}>{hadithDetail.arabicText}</Text> : null}
             <Text style={styles.bodyText}>{hadithDetail.summary}</Text>
             <Text style={styles.cardReference}>{hadithDetail.reference}</Text>
             <Text style={styles.cardDisclosure}>This is a teaching summary, not the full hadith text or a verbatim translation.</Text>
@@ -1314,6 +1339,8 @@ function createStyles(colors: WorshipPalette) {
     photoCardEyebrow: { color: '#F3DEAE', fontSize: 9, fontWeight: '700', letterSpacing: 1.2 },
     photoCardTitle: { color: '#FFFFFF', fontSize: 19, fontWeight: '700', marginTop: 12 },
     photoCardArabic: { color: '#FFFFFF', fontSize: 21, lineHeight: 42, marginTop: 10, paddingVertical: 2, textAlign: 'right', writingDirection: 'rtl' },
+    photoCardHadithArabic: { color: '#FFFFFF', fontSize: 15, lineHeight: 27, marginTop: 10, textAlign: 'right', writingDirection: 'rtl' },
+    hadithDetailArabic: { color: colors.accent, fontSize: 17, lineHeight: 30, marginTop: 12, textAlign: 'right', writingDirection: 'rtl' },
     photoCardTransliteration: { color: '#F3DEAE', fontSize: 10, lineHeight: 16, marginTop: 7 },
     photoCardSummary: { color: '#FFFFFF', fontSize: 13, lineHeight: 20, marginTop: 10 },
     photoCardReference: { color: '#F3DEAE', fontSize: 10, lineHeight: 16, marginTop: 11 },
@@ -1350,8 +1377,16 @@ function createStyles(colors: WorshipPalette) {
     listRow: { minHeight: 54, flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
     listCopy: { flex: 1, paddingVertical: 9, paddingRight: 10 },
     listTitle: { color: colors.ink, fontSize: 12, fontWeight: '600' },
+    hadithListArabic: { color: colors.accent, fontSize: 15, lineHeight: 27, marginTop: 8, textAlign: 'right', writingDirection: 'rtl' },
+    hadithListTranslation: { color: colors.ink, fontSize: 11, lineHeight: 16, marginTop: 5 },
     listSubtitle: { color: colors.muted, fontSize: 9, marginTop: 4 },
     listArrow: { color: colors.gold, fontSize: 18, paddingHorizontal: 5 },
+    namesGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 9, marginTop: 12 },
+    nameCard: { width: '47%', minHeight: 140, padding: 13, borderRadius: 16, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+    nameNumber: { color: colors.gold, fontSize: 9, fontWeight: '700', letterSpacing: 1 },
+    nameArabic: { color: colors.accent, fontSize: 22, lineHeight: 38, marginTop: 8, textAlign: 'right', writingDirection: 'rtl' },
+    nameTransliteration: { color: colors.ink, fontSize: 12, fontWeight: '700', marginTop: 5 },
+    nameMeaning: { color: colors.muted, fontSize: 10, lineHeight: 15, marginTop: 4 },
     quoteListCard: { paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
     quoteListText: { color: colors.ink, fontSize: 13, lineHeight: 20 },
     quoteListBy: { color: colors.accent, fontSize: 11, fontWeight: '700', marginTop: 8 },

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { EVENING_ADHKAR, HISN_AL_MUSLIM_DUAS, MORNING_ADHKAR, searchDuas } from '../src/domain/adhkar';
-import { getDailyHadith, NAWAWI_FORTY, searchHadiths } from '../src/domain/hadith';
+import { getDailyHadith, HADITH_COLLECTIONS, NAWAWI_FORTY, searchHadiths } from '../src/domain/hadith';
+import { NAMES_OF_ALLAH } from '../src/data/namesOfAllah';
 import {
   incrementDhikrCount,
   makeCustomDhikr,
@@ -18,6 +19,19 @@ describe('offline worship library', () => {
     assert.equal(NAWAWI_FORTY.length, 40);
     assert.equal(new Set(NAWAWI_FORTY.map((entry) => entry.id)).size, 40);
     assert.ok(NAWAWI_FORTY.every((entry) => entry.reference.includes('Al-Nawawi 40')));
+  });
+
+  it('includes the first ten Names of Allah for the Library grid', () => {
+    assert.equal(NAMES_OF_ALLAH.length, 10);
+    assert.deepEqual(NAMES_OF_ALLAH.map((name) => name.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    assert.ok(NAMES_OF_ALLAH.every((name) => name.arabic && name.transliteration && name.meaning));
+  });
+
+  it('includes Arabic text for three daily Hadith examples', () => {
+    for (const id of ['bukhari-mercy', 'nawawi-3', 'nawawi-15']) {
+      const hadith = HADITH_COLLECTIONS.find((entry) => entry.id === id);
+      assert.match(hadith?.arabicText ?? '', /[\u0600-\u06FF]/u);
+    }
   });
 
   it('searches hadith by teaching, chapter, and collection', () => {

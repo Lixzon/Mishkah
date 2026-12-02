@@ -5,9 +5,15 @@ export interface HadithEntry {
   collection: HadithCollection;
   title: string;
   summary: string;
+  arabicText?: string;
   reference: string;
   chapter: string;
 }
+
+const NAWAWI_ARABIC_TEXT: Partial<Record<number, string>> = {
+  3: 'بُنِيَ الإِسْلَامُ عَلَى خَمْسٍ: شَهَادَةِ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَأَنَّ مُحَمَّدًا رَسُولُ اللَّهِ، وَإِقَامِ الصَّلَاةِ، وَإِيتَاءِ الزَّكَاةِ، وَحَجِّ الْبَيْتِ، وَصَوْمِ رَمَضَانَ',
+  15: 'مَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيَقُلْ خَيْرًا أَوْ لِيَصْمُتْ، وَمَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيُكْرِمْ جَارَهُ، وَمَنْ كَانَ يُؤْمِنُ بِاللَّهِ وَالْيَوْمِ الْآخِرِ فَلْيُكْرِمْ ضَيْفَهُ',
+};
 
 const NAWAWI_SUMMARIES: readonly [string, string, string, string][] = [
   ['Actions and intentions', 'Deeds are judged by the intentions behind them.', 'Bukhari 1; Muslim 1907', 'Intention'],
@@ -53,7 +59,7 @@ const NAWAWI_SUMMARIES: readonly [string, string, string, string][] = [
 ];
 
 const SAHIH_SELECTIONS: readonly HadithEntry[] = [
-  { id: 'bukhari-mercy', collection: 'bukhari', title: 'Mercy to others', summary: 'Those who show mercy to others are shown mercy by the Most Merciful.', reference: 'Sahih al-Bukhari 6013', chapter: 'Good manners' },
+  { id: 'bukhari-mercy', collection: 'bukhari', title: 'Mercy to others', summary: 'Those who show mercy to others are shown mercy by the Most Merciful.', arabicText: 'مَنْ لَا يَرْحَمُ لَا يُرْحَمُ', reference: 'Sahih al-Bukhari 6013', chapter: 'Good manners' },
   { id: 'bukhari-neighbor', collection: 'bukhari', title: 'Care for the neighbor', summary: 'Faith calls a person to honor their neighbor and avoid causing harm.', reference: 'Sahih al-Bukhari 6018', chapter: 'Good manners' },
   { id: 'bukhari-gentleness', collection: 'bukhari', title: 'Gentleness adorns', summary: 'Gentleness beautifies what it enters, while its absence leaves matters diminished.', reference: 'Sahih al-Bukhari 6024', chapter: 'Good manners' },
   { id: 'bukhari-repentance', collection: 'bukhari', title: 'The door of repentance', summary: 'The Prophet described turning back to Allah with a joy greater than a traveler recovering a lost mount.', reference: 'Sahih al-Bukhari 6309', chapter: 'Supplications' },
@@ -69,6 +75,7 @@ export const NAWAWI_FORTY: readonly HadithEntry[] = NAWAWI_SUMMARIES.map(
     collection: 'nawawi40',
     title,
     summary,
+    arabicText: NAWAWI_ARABIC_TEXT[index + 1],
     reference: `Al-Nawawi 40, no. ${index + 1} · ${source}`,
     chapter,
   }),

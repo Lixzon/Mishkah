@@ -1317,6 +1317,9 @@ function AppContent() {
                     >
                       <Text style={styles.photoCardEyebrow}>HADITH · {dailyQhd.hadith.reference}</Text>
                       <Text numberOfLines={2} style={styles.photoCardTitle}>{dailyQhd.hadith.title}</Text>
+                      {dailyQhd.hadith.arabicText ? (
+                        <Text style={styles.photoCardHadithArabic}>{dailyQhd.hadith.arabicText}</Text>
+                      ) : null}
                       <Text numberOfLines={3} style={styles.photoCardBody}>{dailyQhd.hadith.summary}</Text>
                       <View style={styles.qhdActionRow}>
                         <Text style={styles.qhdActionArrow}>›</Text>
@@ -2885,6 +2888,7 @@ function createStyles(colors: Palette) {
     photoCardTitle: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', lineHeight: 18, marginTop: 8 },
     photoCardBody: { color: 'rgba(255,255,255,0.88)', fontSize: 11, lineHeight: 17, marginTop: 7 },
     photoCardArabic: { color: '#FFFFFF', fontSize: 18, lineHeight: 38, textAlign: 'right', writingDirection: 'rtl', marginTop: 10, paddingVertical: 2 },
+    photoCardHadithArabic: { color: '#FFFFFF', fontSize: 14, lineHeight: 26, textAlign: 'right', writingDirection: 'rtl', marginTop: 6 },
     photoCardLink: { color: '#C9E9D1', fontSize: 9, fontWeight: '700', lineHeight: 14, marginTop: 8 },
     quotePhotoText: { color: '#FFFFFF', fontSize: 16, lineHeight: 24, fontWeight: '600', marginTop: 13 },
     photoCardChip: { paddingHorizontal: 9, paddingVertical: 6, borderRadius: 13, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)', backgroundColor: 'rgba(255,255,255,0.12)' },
