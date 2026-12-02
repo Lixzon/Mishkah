@@ -78,6 +78,21 @@ interface WorshipHubProps {
 }
 
 const TABS: readonly WorshipTab[] = ['Hadith', 'Sayings', 'Tasbeeh', 'Adhkar', 'Duas', 'Reciters', 'Archives'];
+const LIBRARY_SEARCH_PLACEHOLDERS: Record<WorshipTab, string> = {
+  Hadith: 'Search Hadith, topics, or sources',
+  Sayings: 'Search sayings or sources',
+  Tasbeeh: 'Search remembrances',
+  Adhkar: 'Search remembrances',
+  Duas: 'Search supplications',
+  Reciters: 'Search reciters',
+  Archives: 'Search stories or archive sources',
+};
+const HADITH_COLLECTION_OPTIONS = [
+  { id: 'all', label: 'All collections' },
+  { id: 'nawawi40', label: 'Nawawi 40' },
+  { id: 'bukhari', label: 'Bukhari' },
+  { id: 'muslim', label: 'Muslim' },
+] as const;
 const SHARE_SCENES = [
   { id: 'ocean', label: 'Ocean', source: require('../../assets/share-backgrounds/ocean.jpg') },
   { id: 'snow', label: 'Snow', source: require('../../assets/share-backgrounds/snow.jpg') },
@@ -228,14 +243,13 @@ function duaShareText(entry: DuaEntry): string {
 
 export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelection, dailyQuote: dailyQuoteSelection, furqanBaseUrl, initialTab = 'Hadith', featuresUnlocked, onPreferencesChange, onNotice }: WorshipHubProps) {
   const [tab, setTab] = useState<WorshipTab>(initialTab);
-  const [hadithQuery, setHadithQuery] = useState('');
+  const [libraryQuery, setLibraryQuery] = useState('');
   const [hadithCollection, setHadithCollection] = useState<HadithCollection | 'all'>('all');
+  const [selectorMode, setSelectorMode] = useState<'category' | 'hadithCollection' | null>(null);
   const [selectedHadithId, setSelectedHadithId] = useState(dailyQhdSelection.hadith.id);
   const [hadithDetail, setHadithDetail] = useState<HadithEntry | null>(null);
   const [period, setPeriod] = useState<Period>('morning');
-  const [duaQuery, setDuaQuery] = useState('');
   const [duaCategory, setDuaCategory] = useState<DuaEntry['category'] | 'all'>('all');
-  const [archiveQuery, setArchiveQuery] = useState('');
   const [archiveCategory, setArchiveCategory] = useState<(typeof ARCHIVE_CATEGORIES)[number]>('All');
   const [archiveView, setArchiveView] = useState<'stories' | 'sources'>('stories');
   const [shareSceneId, setShareSceneId] = useState<(typeof SHARE_SCENES)[number]['id']>('ocean');
@@ -279,12 +293,27 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
   const dailyHadith = dailyQhd.hadith;
   const dailyQuote = dailyQuoteSelection;
   const archiveSpotlight = ISLAMIC_ARCHIVE[dailyQhdIndex() % ISLAMIC_ARCHIVE.length];
+  const selectedHadithCollectionLabel =
+    HADITH_COLLECTION_OPTIONS.find((option) => option.id === hadithCollection)?.label ?? 'All collections';
   const shareScene = SHARE_SCENES.find((scene) => scene.id === shareSceneId) ?? SHARE_SCENES[0];
   const resolvedShareScene = Asset.fromModule(shareScene.source);
-  const filteredHadiths = searchHadiths(hadithQuery, hadithCollection)
+  const normalizedLibraryQuery = libraryQuery.trim().toLocaleLowerCase();
+  const matchesLibraryQuery = (...values: string[]) =>
+    !normalizedLibraryQuery || values.some((value) => value.toLocaleLowerCase().includes(normalizedLibraryQuery));
+  const filteredHadiths = searchHadiths(libraryQuery, hadithCollection)
     .filter((entry) => extendedHadithUnlocked || entry.collection === 'nawawi40');
-  const filteredDuas = searchDuas(duaQuery, duaCategory);
-  const filteredArchive = searchIslamicArchive(archiveQuery, archiveCategory);
+  const filteredQuotes = ISLAMIC_QUOTES.filter((quote) =>
+    matchesLibraryQuery(quote.text, quote.by, quote.source));
+  const filteredPostSalahCounters = POST_SALAH_COUNTERS.filter((counter) =>
+    matchesLibraryQuery(counter.label, counter.arabic));
+  const filteredPresets = allPresets.filter((preset) =>
+    matchesLibraryQuery(preset.label, preset.arabic, preset.transliteration, preset.meaning, preset.reference));
+  const filteredAdhkar = adhkar.filter((entry) =>
+    matchesLibraryQuery(entry.title, entry.arabic, entry.transliteration, entry.meaning, entry.reference));
+  const filteredDuas = searchDuas(libraryQuery, duaCategory);
+  const filteredReciters = QURAN_RECITERS.filter((reciter) =>
+    matchesLibraryQuery(reciter.label, reciter.arabicName));
+  const filteredArchive = searchIslamicArchive(libraryQuery, archiveCategory);
 
   const renderPhotoSummaryCard = ({
     source,
@@ -527,13 +556,40 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
         <Text style={styles.pageTitle}>A little more light.</Text>
         <Text style={styles.bodyText}>Hadith, remembrance, and supplications, available offline.</Text>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.toolTabs}>
-        {TABS.map((item) => (
-          <Pressable key={item} onPress={() => setTab(item)} style={[styles.toolTab, tab === item && styles.toolTabActive]}>
-            <Text style={[styles.toolTabLabel, tab === item && styles.toolTabLabelActive]}>{item}</Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Choose Library category. Current category: ${tab}`}
+        onPress={() => setSelectorMode('category')}
+        style={styles.categorySelector}
+      >
+        <View style={styles.categorySelectorCopy}>
+          <Text style={styles.categorySelectorEyebrow}>LIBRARY CATEGORY</Text>
+          <Text style={styles.categorySelectorLabel}>{tab}</Text>
+        </View>
+        <Text style={styles.categorySelectorChevron}>⌄</Text>
+      </Pressable>
+      <View style={styles.librarySearchBox}>
+        <Text style={styles.librarySearchGlyph}>⌕</Text>
+        <TextInput
+          accessibilityLabel={`Search ${tab}`}
+          onChangeText={setLibraryQuery}
+          placeholder={LIBRARY_SEARCH_PLACEHOLDERS[tab]}
+          placeholderTextColor={palette.muted}
+          returnKeyType="search"
+          style={styles.librarySearchInput}
+          value={libraryQuery}
+        />
+        {libraryQuery ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Clear Library search"
+            onPress={() => setLibraryQuery('')}
+            style={styles.librarySearchClear}
+          >
+            <Text style={styles.librarySearchClearText}>×</Text>
           </Pressable>
-        ))}
-      </ScrollView>
+        ) : null}
+      </View>
 
       {tab === 'Hadith' ? (
         <>
@@ -585,31 +641,17 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
           </ScrollView>
           <ActionRow label="Save/share Hadith photo card" icon="↗" styles={styles} onPress={() => void shareHadith()} />
           <SectionLabel title="Hadith library" detail={`${filteredHadiths.length} entries`} styles={styles} />
-          <TextInput
-            accessibilityLabel="Search Hadith"
-            onChangeText={setHadithQuery}
-            placeholder="Search topics, chapters, or sources"
-            placeholderTextColor={palette.muted}
-            style={styles.searchInput}
-            value={hadithQuery}
-          />
-          <View style={styles.chipRow}>
-            {([
-              { id: 'all', label: 'All', locked: false },
-              { id: 'nawawi40', label: 'Nawawi 40', locked: false },
-              { id: 'bukhari', label: extendedHadithUnlocked ? 'Bukhari' : 'Bukhari · 7d', locked: !extendedHadithUnlocked },
-              { id: 'muslim', label: extendedHadithUnlocked ? 'Muslim' : 'Muslim · 7d', locked: !extendedHadithUnlocked },
-            ] as const).map((collection) => (
-              <ChoiceChip
-                key={collection.id}
-                label={collection.label}
-                selected={hadithCollection === collection.id}
-                disabled={collection.locked}
-                styles={styles}
-                onPress={() => setHadithCollection(collection.id)}
-              />
-            ))}
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Filter Hadith by collection. Selected: ${selectedHadithCollectionLabel}`}
+            onPress={() => setSelectorMode('hadithCollection')}
+            style={styles.collectionSelector}
+          >
+            <Text style={styles.collectionSelectorLabel}>
+              Filter: {selectedHadithCollectionLabel}
+            </Text>
+            <Text style={styles.collectionSelectorChevron}>⌄</Text>
+          </Pressable>
           {!extendedHadithUnlocked ? (
             <Text style={styles.collectionLock}>Bukhari and Muslim selections unlock after a 7-day Mishkah practice streak. Daily Hadith and Nawawi 40 remain available.</Text>
           ) : null}
@@ -649,13 +691,14 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
             disclosure: 'The same daily saying shown on Mishkah Home.',
           })}
           <View style={styles.listGroup}>
-            {ISLAMIC_QUOTES.map((quote) => (
+            {filteredQuotes.map((quote) => (
               <View key={quote.id} style={styles.quoteListCard}>
                 <Text style={styles.quoteListText}>“{quote.text}”</Text>
                 <Text style={styles.quoteListBy}>{quote.by}</Text>
                 <Text style={styles.quoteListSource}>{quote.source}{quote.attributed ? ' · attribution is not authenticated' : ''}</Text>
               </View>
             ))}
+            {!filteredQuotes.length ? <EmptyState text="No sayings match this search." styles={styles} /> : null}
           </View>
         </>
       ) : null}
@@ -663,8 +706,9 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
       {tab === 'Tasbeeh' ? (
         <>
           <SectionLabel title="Post-salah remembrance" detail="Tap a counter to count each repetition" styles={styles} />
-          <View style={styles.counterTopGrid}>
-            {POST_SALAH_COUNTERS.slice(0, 3).map((counter) => {
+          {filteredPostSalahCounters.length ? (
+            <View style={styles.counterTopGrid}>
+              {filteredPostSalahCounters.slice(0, 3).map((counter) => {
               const count = currentTasbeehCounts[counter.id] ?? 0;
               return (
                 <View key={counter.id} style={styles.postSalahCounterCard}>
@@ -684,10 +728,14 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
                   </Pressable>
                 </View>
               );
-            })}
-          </View>
-          <View style={styles.counterBottomGrid}>
-            {POST_SALAH_COUNTERS.slice(3).map((counter) => {
+              })}
+            </View>
+          ) : normalizedLibraryQuery ? (
+            <EmptyState text="No remembrances match this search." styles={styles} />
+          ) : null}
+          {filteredPostSalahCounters.length > 3 ? (
+            <View style={styles.counterBottomGrid}>
+              {filteredPostSalahCounters.slice(3).map((counter) => {
               const count = currentTasbeehCounts[counter.id] ?? 0;
               return (
                 <View key={counter.id} style={styles.postSalahCounterCard}>
@@ -707,8 +755,9 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
                   </Pressable>
                 </View>
               );
-            })}
-          </View>
+              })}
+            </View>
+          ) : null}
           <View style={styles.tasbeehSettings}>
             <ToggleSetting
               label="Haptic feedback"
@@ -727,7 +776,7 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
 
           <Text style={styles.sectionTitle}>Choose a remembrance</Text>
           <View style={styles.chipRow}>
-            {allPresets.map((preset) => (
+            {filteredPresets.map((preset) => (
               <ChoiceChip
                 key={preset.id}
                 label={preset.label}
@@ -736,8 +785,11 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
                 onPress={() => setSelectedPresetId(preset.id)}
               />
             ))}
+            {!filteredPresets.length && normalizedLibraryQuery ? (
+              <EmptyState text="No remembrance choices match this search." styles={styles} />
+            ) : null}
           </View>
-          {selectedPreset ? (
+          {selectedPreset && (!normalizedLibraryQuery || filteredPresets.some((preset) => preset.id === selectedPreset.id)) ? (
             <View style={styles.tasbeehPanel}>
               <Text style={styles.eyebrow}>{categoryLabel(selectedPreset.category)}</Text>
               {selectedPreset.arabic ? <Text style={styles.arabicText}>{selectedPreset.arabic}</Text> : null}
@@ -800,7 +852,7 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
             ))}
           </View>
           <Text style={styles.bodyText}>Tap a remembrance to count it. Progress resets for a new local day.</Text>
-          {adhkar.map((entry) => (
+          {filteredAdhkar.map((entry) => (
             <AdhkarCard
               key={entry.id}
               entry={entry}
@@ -810,6 +862,7 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
               onPress={() => incrementAdhkar(entry)}
             />
           ))}
+          {!filteredAdhkar.length ? <EmptyState text="No adhkar match this search." styles={styles} /> : null}
         </>
       ) : null}
 
@@ -826,14 +879,6 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
             reference: dailyQhd.dua.reference,
             disclosure: 'The same daily du’a shown on Mishkah Home.',
           })}
-          <TextInput
-            accessibilityLabel="Search supplications"
-            onChangeText={setDuaQuery}
-            placeholder="Try travel, anxiety, sleep, or home"
-            placeholderTextColor={palette.muted}
-            style={styles.searchInput}
-            value={duaQuery}
-          />
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             {DUA_CATEGORIES.map((category) => (
               <ChoiceChip key={category} label={categoryLabel(category)} selected={duaCategory === category} styles={styles} onPress={() => setDuaCategory(category)} />
@@ -883,7 +928,7 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
                 {audioStatus.error ? <Text style={styles.cardDisclosure}>{audioStatus.error}</Text> : null}
               </View>
               <View style={styles.listGroup}>
-                {QURAN_RECITERS.map((reciter) => (
+                {filteredReciters.map((reciter) => (
                   <Pressable accessibilityRole="button" key={reciter.id} onPress={() => toggleReciter(reciter.id)} style={styles.listRow}>
                     <View style={styles.listCopy}>
                       <Text style={styles.listTitle}>{reciter.label}</Text>
@@ -892,6 +937,7 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
                     <Text style={styles.listArrow}>{selectedReciterId === reciter.id && audioStatus.playing ? 'Ⅱ' : '▶'}</Text>
                   </Pressable>
                 ))}
+                {!filteredReciters.length ? <EmptyState text="No reciters match this search." styles={styles} /> : null}
               </View>
             </>
           )}
@@ -927,20 +973,18 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
             />
           </View>
           {archiveView === 'stories' ? (
-            <StoriesHub palette={palette} furqanBaseUrl={furqanBaseUrl} onNotice={onNotice} />
+            <StoriesHub
+              palette={palette}
+              furqanBaseUrl={furqanBaseUrl}
+              onNotice={onNotice}
+              query={libraryQuery}
+              onQueryChange={setLibraryQuery}
+            />
           ) : (
             <>
               <Text style={styles.bodyText}>
                 Source-linked archive notes on Qur’anic topics, Adab, and food guidance. Summaries are educational, not fatwas.
               </Text>
-              <TextInput
-                accessibilityLabel="Search Islamic archives"
-                onChangeText={setArchiveQuery}
-                placeholder="Search topics or references"
-                placeholderTextColor={palette.muted}
-                style={styles.searchInput}
-                value={archiveQuery}
-              />
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
                 {ARCHIVE_CATEGORIES.map((category) => (
                   <ChoiceChip
@@ -979,6 +1023,94 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
         </>
       ) : null}
     </View>
+    <Modal
+      animationType="slide"
+      onRequestClose={() => setSelectorMode(null)}
+      transparent
+      visible={selectorMode !== null}
+    >
+      <View style={styles.selectorBackdrop}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close Library selector"
+          onPress={() => setSelectorMode(null)}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={styles.selectorSheet}>
+          <View style={styles.selectorHeader}>
+            <Text style={styles.selectorTitle}>
+              {selectorMode === 'category' ? 'Choose a category' : 'Filter Hadith collections'}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Close selector"
+              onPress={() => setSelectorMode(null)}
+              style={styles.selectorCloseButton}
+            >
+              <Text style={styles.selectorCloseText}>×</Text>
+            </Pressable>
+          </View>
+          {selectorMode === 'category' ? (
+            <View style={styles.categoryGrid}>
+              {TABS.map((item) => {
+                const selected = tab === item;
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    key={item}
+                    onPress={() => {
+                      setTab(item);
+                      setSelectorMode(null);
+                    }}
+                    style={[styles.selectorOption, styles.categoryOption, selected && styles.selectorOptionSelected]}
+                  >
+                    <Text style={[styles.selectorOptionLabel, selected && styles.selectorOptionLabelSelected]}>
+                      {item}
+                    </Text>
+                    <Text style={[styles.selectorOptionHint, selected && styles.selectorOptionLabelSelected]}>
+                      {selected ? 'Selected' : 'Open category'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : (
+            <View style={styles.collectionOptionList}>
+              {HADITH_COLLECTION_OPTIONS.map((option) => {
+                const selected = hadithCollection === option.id;
+                const locked = !extendedHadithUnlocked && (option.id === 'bukhari' || option.id === 'muslim');
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ selected, disabled: locked }}
+                    disabled={locked}
+                    key={option.id}
+                    onPress={() => {
+                      setHadithCollection(option.id);
+                      setSelectorMode(null);
+                    }}
+                    style={[
+                      styles.selectorOption,
+                      styles.collectionOption,
+                      selected && styles.selectorOptionSelected,
+                      locked && styles.lockedChip,
+                    ]}
+                  >
+                    <Text style={[styles.selectorOptionLabel, selected && styles.selectorOptionLabelSelected]}>
+                      {locked ? `${option.label} · 7d` : option.label}
+                    </Text>
+                    <Text style={[styles.selectorOptionHint, selected && styles.selectorOptionLabelSelected]}>
+                      {locked ? 'Locked' : selected ? 'Selected' : 'Choose'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
+        </View>
+      </View>
+    </Modal>
     <Modal
       animationType="fade"
       onRequestClose={() => setResetConfirmationVisible(false)}
@@ -1145,11 +1277,19 @@ function createStyles(colors: WorshipPalette) {
     eyebrow: { color: colors.gold, fontSize: 9, fontWeight: '700', letterSpacing: 1.5 },
     pageTitle: { color: colors.ink, fontSize: 25, fontWeight: '600', marginTop: 7 },
     bodyText: { color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 7 },
-    toolTabs: { gap: 7, paddingVertical: 6, marginBottom: 13 },
-    toolTab: { minHeight: 35, minWidth: 68, paddingHorizontal: 13, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceRaised },
-    toolTabActive: { backgroundColor: colors.accent },
-    toolTabLabel: { color: colors.muted, fontSize: 11, fontWeight: '600' },
-    toolTabLabelActive: { color: colors.accentInk },
+    categorySelector: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 15, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+    categorySelectorCopy: { gap: 3 },
+    categorySelectorEyebrow: { color: colors.muted, fontSize: 8, fontWeight: '700', letterSpacing: 1.1 },
+    categorySelectorLabel: { color: colors.ink, fontSize: 14, fontWeight: '700' },
+    categorySelectorChevron: { color: colors.accent, fontSize: 21, fontWeight: '700', paddingHorizontal: 7 },
+    librarySearchBox: { minHeight: 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, marginTop: 9, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+    librarySearchGlyph: { color: colors.muted, fontSize: 20, marginRight: 8 },
+    librarySearchInput: { flex: 1, minWidth: 0, minHeight: 42, paddingVertical: 0, color: colors.ink, fontSize: 12 },
+    librarySearchClear: { width: 34, height: 38, alignItems: 'center', justifyContent: 'center' },
+    librarySearchClearText: { color: colors.muted, fontSize: 20 },
+    collectionSelector: { minHeight: 42, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 13, marginTop: 9, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
+    collectionSelectorLabel: { color: colors.ink, fontSize: 11, fontWeight: '600' },
+    collectionSelectorChevron: { color: colors.accent, fontSize: 18, fontWeight: '700' },
     hadithCard: { position: 'relative', overflow: 'hidden', backgroundColor: 'transparent', borderRadius: 17, borderWidth: 1, borderColor: colors.line, padding: 18, paddingLeft: 21, minHeight: 205 },
     photoBackground: { ...StyleSheet.absoluteFill, width: '100%', height: '100%' },
     hadithScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5, 18, 19, 0.64)' },
@@ -1218,6 +1358,21 @@ function createStyles(colors: WorshipPalette) {
     toggleThumb: { width: 18, height: 18, borderRadius: 9, backgroundColor: colors.surface },
     toggleThumbActive: { alignSelf: 'flex-end' },
     resetBackdrop: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 22, backgroundColor: 'rgba(0,0,0,0.42)' },
+    selectorBackdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.42)' },
+    selectorSheet: { width: '100%', maxWidth: 520, maxHeight: '78%', alignSelf: 'center', paddingHorizontal: 20, paddingTop: 17, paddingBottom: 26, borderTopLeftRadius: 24, borderTopRightRadius: 24, backgroundColor: colors.surface },
+    selectorHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+    selectorTitle: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+    selectorCloseButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    selectorCloseText: { color: colors.muted, fontSize: 24 },
+    categoryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    selectorOption: { minHeight: 55, justifyContent: 'center', paddingHorizontal: 13, borderRadius: 13, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceRaised },
+    categoryOption: { width: '48%' },
+    collectionOptionList: { gap: 8 },
+    collectionOption: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    selectorOptionSelected: { borderColor: colors.accent, backgroundColor: colors.accent },
+    selectorOptionLabel: { color: colors.ink, fontSize: 12, fontWeight: '700' },
+    selectorOptionLabelSelected: { color: colors.accentInk },
+    selectorOptionHint: { color: colors.muted, fontSize: 9, marginTop: 3 },
     resetDialog: { width: '100%', maxWidth: 360, padding: 20, borderRadius: 20, backgroundColor: colors.surface },
     resetTitle: { color: colors.ink, fontSize: 16, fontWeight: '700' },
     confirmResetButton: { minHeight: 35, minWidth: 100, paddingHorizontal: 12, borderRadius: 18, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },

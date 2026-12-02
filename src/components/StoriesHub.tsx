@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   SECTION_BY_ID,
   STORY_SECTIONS,
@@ -15,11 +15,12 @@ interface StoriesHubProps {
   palette: WorshipPalette;
   furqanBaseUrl: string;
   onNotice: (message: string) => void;
+  query: string;
+  onQueryChange: (query: string) => void;
 }
 
-export function StoriesHub({ palette, furqanBaseUrl, onNotice }: StoriesHubProps) {
+export function StoriesHub({ palette, furqanBaseUrl, onNotice, query, onQueryChange }: StoriesHubProps) {
   const [section, setSection] = useState<StorySectionId>('prophets');
-  const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Story | null>(null);
   const styles = useMemo(() => createStyles(palette), [palette]);
 
@@ -49,7 +50,7 @@ export function StoriesHub({ palette, furqanBaseUrl, onNotice }: StoriesHubProps
               key={entry.id}
               onPress={() => {
                 setSection(entry.id);
-                setQuery('');
+                onQueryChange('');
               }}
               style={[styles.sectionChip, active && styles.sectionChipActive]}
             >
@@ -58,24 +59,6 @@ export function StoriesHub({ palette, furqanBaseUrl, onNotice }: StoriesHubProps
           );
         })}
       </ScrollView>
-
-      <View style={styles.searchBox}>
-        <Text style={styles.searchIcon}>⌕</Text>
-        <TextInput
-          accessibilityLabel="Search stories"
-          onChangeText={setQuery}
-          placeholder="Search a prophet, a companion, or a sign"
-          placeholderTextColor={palette.muted}
-          returnKeyType="search"
-          style={styles.searchInput}
-          value={query}
-        />
-        {searching ? (
-          <Pressable accessibilityLabel="Clear story search" onPress={() => setQuery('')} style={styles.clear}>
-            <Text style={styles.clearText}>×</Text>
-          </Pressable>
-        ) : null}
-      </View>
 
       <Text style={styles.count}>
         {stories.length} {stories.length === 1 ? 'story' : 'stories'}
@@ -147,21 +130,6 @@ function createStyles(colors: WorshipPalette) {
     sectionChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
     sectionText: { color: colors.muted, fontSize: 11, fontWeight: '700' },
     sectionTextActive: { color: colors.accentInk },
-    searchBox: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 8,
-      paddingHorizontal: 12,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: colors.line,
-      backgroundColor: colors.surface,
-      minHeight: 42,
-    },
-    searchIcon: { color: colors.muted, fontSize: 14 },
-    searchInput: { flex: 1, color: colors.ink, fontSize: 13, paddingVertical: 0 },
-    clear: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
-    clearText: { color: colors.muted, fontSize: 18, lineHeight: 20 },
     count: { color: colors.muted, fontSize: 10, fontWeight: '600', letterSpacing: 0.6, marginTop: 12, marginBottom: 8 },
     card: {
       flexDirection: 'row',
