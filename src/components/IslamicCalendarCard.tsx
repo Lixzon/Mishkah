@@ -3,7 +3,7 @@ import * as Sharing from 'expo-sharing';
 import { Asset } from 'expo-asset';
 import ViewShot, { type ViewShotRef } from 'react-native-view-shot';
 import { useRef, useState } from 'react';
-import { Image, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   getRamadanCalendarDates,
   HIJRI_MONTHS,
@@ -12,6 +12,7 @@ import {
 } from '../domain/islamicCalendar';
 import type { CalendarReference, EventResource, EventResourceType } from '../data/events';
 import { addCalendarDays } from '../domain/prayer';
+import type { GlobalScrollHandler } from './scroll';
 
 interface IslamicCalendarCardProps {
   cityName: string;
@@ -19,6 +20,7 @@ interface IslamicCalendarCardProps {
   error: string;
   events: readonly UpcomingIslamicEvent[];
   onNotice: (message: string) => void;
+  onGlobalScroll: GlobalScrollHandler;
 }
 
 interface EventDetails {
@@ -213,6 +215,7 @@ export function IslamicCalendarCard({
   error,
   events,
   onNotice,
+  onGlobalScroll,
 }: IslamicCalendarCardProps) {
   const [expandedEventKey, setExpandedEventKey] = useState<string | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
@@ -397,7 +400,14 @@ export function IslamicCalendarCard({
                   </Pressable>
                 </View>
                 {expanded && expandedEvent && details ? (
-                  <View style={styles.expandedEvent}>
+                  <ScrollView
+                    contentContainerStyle={styles.expandedEvent}
+                    nestedScrollEnabled
+                    onScroll={(event) => onGlobalScroll(event.nativeEvent.contentOffset.y, 'calendar-expanded-event')}
+                    scrollEventThrottle={16}
+                    showsVerticalScrollIndicator
+                    style={styles.expandedEventScroll}
+                  >
                     <ViewShot ref={cardRef} options={{ format: 'png', quality: 1, result: 'tmpfile' }} style={styles.shareCard}>
                       <Image source={CALENDAR_PHOTOS[photoIndex]} resizeMode="cover" style={StyleSheet.absoluteFill} />
                       <View style={styles.shareScrim} />
@@ -465,7 +475,7 @@ export function IslamicCalendarCard({
                         })}
                       </View>
                     ) : null}
-                  </View>
+                  </ScrollView>
                 ) : null}
               </View>
             );
@@ -526,6 +536,7 @@ const styles = StyleSheet.create({
   },
   countdownShareGlyph: { color: TEAL, fontSize: 12, fontWeight: '800' },
   chevron: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
+  expandedEventScroll: { maxHeight: 420 },
   expandedEvent: { gap: 9, paddingTop: 12 },
   shareCard: { position: 'relative', overflow: 'hidden', minHeight: 250, borderRadius: 15, backgroundColor: '#14201D' },
   shareScrim: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(5, 15, 13, 0.78)' },

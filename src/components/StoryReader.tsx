@@ -3,6 +3,7 @@ import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'r
 import { quranRefLabel, type Story } from '../domain/stories';
 import { confirmOpenFurqan } from '../services/openFurqan';
 import type { WorshipPalette } from './WorshipHub';
+import type { GlobalScrollHandler } from './scroll';
 
 interface StoryReaderProps {
   story: Story | null;
@@ -11,9 +12,10 @@ interface StoryReaderProps {
   initialMode?: 'short' | 'long';
   onClose: () => void;
   onNotice: (message: string) => void;
+  onGlobalScroll: GlobalScrollHandler;
 }
 
-export function StoryReader({ story, palette, furqanBaseUrl, initialMode = 'short', onClose, onNotice }: StoryReaderProps) {
+export function StoryReader({ story, palette, furqanBaseUrl, initialMode = 'short', onClose, onNotice, onGlobalScroll }: StoryReaderProps) {
   const [mode, setMode] = useState<'short' | 'long'>(initialMode);
   const styles = useMemo(() => createStyles(palette), [palette]);
 
@@ -82,7 +84,12 @@ export function StoryReader({ story, palette, furqanBaseUrl, initialMode = 'shor
                 ))}
               </View>
 
-              <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator>
+              <ScrollView
+                contentContainerStyle={styles.body}
+                onScroll={(event) => onGlobalScroll(event.nativeEvent.contentOffset.y, 'story-reader')}
+                scrollEventThrottle={16}
+                showsVerticalScrollIndicator
+              >
                 {mode === 'short' ? (
                   <Text style={styles.paragraph}>{story.short}</Text>
                 ) : (

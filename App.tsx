@@ -72,6 +72,7 @@ import {
 import { schedulePrayerReminders } from './src/services/notifications';
 import { VoiceSearchButton } from './src/components/VoiceSearchButton';
 import { WorshipHub, type WorshipTab } from './src/components/WorshipHub';
+import type { GlobalScrollHandler } from './src/components/scroll';
 import { StoryReader } from './src/components/StoryReader';
 import { GuidanceHub } from './src/components/GuidanceHub';
 import { IslamicCalendarCard } from './src/components/IslamicCalendarCard';
@@ -448,11 +449,11 @@ function AppContent() {
   const contentScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const screenMotion = useRef(new Animated.Value(1)).current;
   const screenRise = useRef(screenMotion.interpolate({ inputRange: [0, 1], outputRange: [10, 0] })).current;
-  const [homeChromeVisible, setHomeChromeVisible] = useState(true);
-  const homeChromeVisibleRef = useRef(true);
-  const homeChromeMotion = useRef(new Animated.Value(1)).current;
-  const homeChromeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastHomeScrollOffset = useRef(0);
+  const [globalChromeVisible, setGlobalChromeVisible] = useState(true);
+  const globalChromeVisibleRef = useRef(true);
+  const globalChromeMotion = useRef(new Animated.Value(1)).current;
+  const globalChromeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const globalScrollOffsets = useRef(new Map<string, number>());
   const [appState, setAppState] = useState(
     AppState.currentState == null || AppState.currentState === 'active' ? 'active' : 'background',
   );
@@ -486,16 +487,16 @@ function AppContent() {
     getCity(preferences.selectedCityId) ??
     getCity(DEFAULT_PREFERENCES.selectedCityId);
 
-  const updateHomeChromeVisibility = useCallback((visible: boolean, autoHide = true) => {
-    if (homeChromeTimer.current) {
-      clearTimeout(homeChromeTimer.current);
-      homeChromeTimer.current = null;
+  const updateGlobalChromeVisibility = useCallback((visible: boolean, autoHide = true) => {
+    if (globalChromeTimer.current) {
+      clearTimeout(globalChromeTimer.current);
+      globalChromeTimer.current = null;
     }
 
-    if (homeChromeVisibleRef.current !== visible) {
-      homeChromeVisibleRef.current = visible;
-      setHomeChromeVisible(visible);
-      Animated.timing(homeChromeMotion, {
+    if (globalChromeVisibleRef.current !== visible) {
+      globalChromeVisibleRef.current = visible;
+      setGlobalChromeVisible(visible);
+      Animated.timing(globalChromeMotion, {
         toValue: visible ? 1 : 0,
         duration: 260,
         easing: Easing.inOut(Easing.ease),
@@ -503,45 +504,43 @@ function AppContent() {
       }).start();
     }
 
-    if (visible && autoHide && screen === 'Prayer') {
-      homeChromeTimer.current = setTimeout(() => {
-        homeChromeTimer.current = null;
-        updateHomeChromeVisibility(false, false);
+    if (visible && autoHide) {
+      globalChromeTimer.current = setTimeout(() => {
+        globalChromeTimer.current = null;
+        updateGlobalChromeVisibility(false, false);
       }, 5000);
     }
-  }, [homeChromeMotion, screen]);
+  }, [globalChromeMotion]);
 
-  const toggleHomeChrome = useCallback(() => {
-    if (screen === 'Prayer') {
-      updateHomeChromeVisibility(!homeChromeVisibleRef.current);
+  const toggleGlobalChrome = useCallback(() => {
+    updateGlobalChromeVisibility(!globalChromeVisibleRef.current);
+  }, [updateGlobalChromeVisibility]);
+
+  const handleGlobalScroll: GlobalScrollHandler = useCallback((offsetY: number, source: string, horizontal = false) => {
+    if (horizontal) return;
+
+    const previousOffset = globalScrollOffsets.current.get(source) ?? 0;
+    globalScrollOffsets.current.set(source, offsetY);
+
+    if (offsetY <= 20 || offsetY < previousOffset - 1) {
+      updateGlobalChromeVisibility(true);
+    } else if (offsetY > 20 && offsetY > previousOffset + 1) {
+      updateGlobalChromeVisibility(false, false);
+    } else if (globalChromeVisibleRef.current) {
+      updateGlobalChromeVisibility(true);
     }
-  }, [screen, updateHomeChromeVisibility]);
-
-  const handleHomeScroll = useCallback((offset: number) => {
-    if (screen !== 'Prayer') return;
-
-    const previousOffset = lastHomeScrollOffset.current;
-    lastHomeScrollOffset.current = offset;
-
-    if (offset <= 0 || offset < previousOffset - 4) {
-      updateHomeChromeVisibility(true);
-    } else if (offset > previousOffset + 4) {
-      updateHomeChromeVisibility(false, false);
-    } else if (homeChromeVisibleRef.current) {
-      updateHomeChromeVisibility(true);
-    }
-  }, [screen, updateHomeChromeVisibility]);
+  }, [updateGlobalChromeVisibility]);
 
   useEffect(() => {
-    lastHomeScrollOffset.current = 0;
-    updateHomeChromeVisibility(true);
+    globalScrollOffsets.current.clear();
+    updateGlobalChromeVisibility(true);
     return () => {
-      if (homeChromeTimer.current) {
-        clearTimeout(homeChromeTimer.current);
-        homeChromeTimer.current = null;
+      if (globalChromeTimer.current) {
+        clearTimeout(globalChromeTimer.current);
+        globalChromeTimer.current = null;
       }
     };
-  }, [screen, updateHomeChromeVisibility]);
+  }, [screen, updateGlobalChromeVisibility]);
 
   useEffect(() => {
     let active = true;
@@ -1046,21 +1045,21 @@ function AppContent() {
         ) : null}
         <View style={[styles.mainColumn, isWideLayout && styles.mainColumnWide]}>
         <Animated.View
-          accessibilityElementsHidden={!homeChromeVisible}
-          importantForAccessibility={homeChromeVisible ? 'auto' : 'no-hide-descendants'}
-          pointerEvents={homeChromeVisible ? 'auto' : 'none'}
+          accessibilityElementsHidden={!globalChromeVisible}
+          importantForAccessibility={globalChromeVisible ? 'auto' : 'no-hide-descendants'}
+          pointerEvents={globalChromeVisible ? 'auto' : 'none'}
           style={[
             styles.homeChromeClip,
             {
-              height: homeChromeMotion.interpolate({
+              height: globalChromeMotion.interpolate({
                 inputRange: [0, 1],
                 outputRange: [0, topBarHeight],
               }),
-              opacity: homeChromeMotion,
+              opacity: globalChromeMotion,
               transform: [{
-                translateY: homeChromeMotion.interpolate({
+                translateY: globalChromeMotion.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [-12, 0],
+                  outputRange: [-100, 0],
                 }),
               }],
             },
@@ -1220,8 +1219,8 @@ function AppContent() {
 
         <ScrollView
           ref={contentScrollRef}
-          onScroll={(event) => handleHomeScroll(event.nativeEvent.contentOffset.y)}
-          onTouchStart={toggleHomeChrome}
+          onScroll={(event) => handleGlobalScroll(event.nativeEvent.contentOffset.y, 'app-main')}
+          onTouchStart={toggleGlobalChrome}
           scrollEventThrottle={16}
           style={styles.contentScroll}
           contentContainerStyle={styles.content}
@@ -1511,6 +1510,7 @@ function AppContent() {
                     error={islamicCalendar?.error ?? ''}
                     events={islamicCalendar?.events ?? []}
                     onNotice={setNotice}
+                    onGlobalScroll={handleGlobalScroll}
                   />
                   <View style={styles.sectionHeading}>
                     <View>
@@ -1997,6 +1997,7 @@ function AppContent() {
               featuresUnlocked={syncState?.featuresUnlocked ?? ['basic-guidance']}
               onPreferencesChange={changePreferences}
               onNotice={setNotice}
+              onGlobalScroll={handleGlobalScroll}
             />
           ) : null}
 
@@ -2267,24 +2268,25 @@ function AppContent() {
           initialMode="long"
           onClose={() => setJourneyStory(null)}
           onNotice={setNotice}
+          onGlobalScroll={handleGlobalScroll}
         />
         {!isWideLayout ? (
         <Animated.View
-          accessibilityElementsHidden={!homeChromeVisible}
-          importantForAccessibility={homeChromeVisible ? 'auto' : 'no-hide-descendants'}
-          pointerEvents={homeChromeVisible ? 'auto' : 'none'}
+          accessibilityElementsHidden={!globalChromeVisible}
+          importantForAccessibility={globalChromeVisible ? 'auto' : 'no-hide-descendants'}
+          pointerEvents={globalChromeVisible ? 'auto' : 'none'}
           style={[
             styles.homeChromeClip,
             {
-              height: homeChromeMotion.interpolate({
+              height: globalChromeMotion.interpolate({
                 inputRange: [0, 1],
                 outputRange: [0, 78],
               }),
-              opacity: homeChromeMotion,
+              opacity: globalChromeMotion,
               transform: [{
-                translateY: homeChromeMotion.interpolate({
+                translateY: globalChromeMotion.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [12, 0],
+                  outputRange: [100, 0],
                 }),
               }],
             },

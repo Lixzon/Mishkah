@@ -10,6 +10,7 @@ import {
 } from '../domain/stories';
 import type { WorshipPalette } from './WorshipHub';
 import { StoryReader } from './StoryReader';
+import type { GlobalScrollHandler } from './scroll';
 
 interface StoriesHubProps {
   palette: WorshipPalette;
@@ -17,9 +18,10 @@ interface StoriesHubProps {
   onNotice: (message: string) => void;
   query: string;
   onQueryChange: (query: string) => void;
+  onGlobalScroll: GlobalScrollHandler;
 }
 
-export function StoriesHub({ palette, furqanBaseUrl, onNotice, query, onQueryChange }: StoriesHubProps) {
+export function StoriesHub({ palette, furqanBaseUrl, onNotice, query, onQueryChange, onGlobalScroll }: StoriesHubProps) {
   const [section, setSection] = useState<StorySectionId>('prophets');
   const [selected, setSelected] = useState<Story | null>(null);
   const styles = useMemo(() => createStyles(palette), [palette]);
@@ -39,6 +41,8 @@ export function StoriesHub({ palette, furqanBaseUrl, onNotice, query, onQueryCha
       <ScrollView
         horizontal
         contentContainerStyle={styles.sectionRow}
+        onScroll={(event) => onGlobalScroll(event.nativeEvent.contentOffset.y, 'stories-sections', true)}
+        scrollEventThrottle={16}
         showsHorizontalScrollIndicator={false}
       >
         {STORY_SECTIONS.map((entry) => {
@@ -107,6 +111,7 @@ export function StoriesHub({ palette, furqanBaseUrl, onNotice, query, onQueryCha
         furqanBaseUrl={furqanBaseUrl}
         onClose={() => setSelected(null)}
         onNotice={onNotice}
+        onGlobalScroll={onGlobalScroll}
       />
     </View>
   );

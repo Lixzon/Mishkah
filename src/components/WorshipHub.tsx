@@ -47,6 +47,7 @@ import {
 import type { AppPreferences } from '../services/preferences';
 import { getReciterAudioUrl, QURAN_RECITERS } from '../domain/reciters';
 import { StoriesHub } from './StoriesHub';
+import type { GlobalScrollHandler } from './scroll';
 
 export type WorshipTab = 'Hadith' | 'Sayings' | 'Tasbeeh' | 'Adhkar' | 'Duas' | 'Reciters' | 'Archives';
 type Period = 'morning' | 'evening';
@@ -75,6 +76,7 @@ interface WorshipHubProps {
   featuresUnlocked: readonly string[];
   onPreferencesChange: (update: (current: AppPreferences) => AppPreferences) => void;
   onNotice: (message: string) => void;
+  onGlobalScroll: GlobalScrollHandler;
 }
 
 const TABS: readonly WorshipTab[] = ['Hadith', 'Sayings', 'Tasbeeh', 'Adhkar', 'Duas', 'Reciters', 'Archives'];
@@ -241,7 +243,7 @@ function duaShareText(entry: DuaEntry): string {
   return `${entry.title}\n${entry.arabic}\n${entry.transliteration}\n${entry.meaning}\n\n${entry.reference}`;
 }
 
-export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelection, dailyQuote: dailyQuoteSelection, furqanBaseUrl, initialTab = 'Hadith', featuresUnlocked, onPreferencesChange, onNotice }: WorshipHubProps) {
+export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelection, dailyQuote: dailyQuoteSelection, furqanBaseUrl, initialTab = 'Hadith', featuresUnlocked, onPreferencesChange, onNotice, onGlobalScroll }: WorshipHubProps) {
   const [tab, setTab] = useState<WorshipTab>(initialTab);
   const [libraryQuery, setLibraryQuery] = useState('');
   const [hadithCollection, setHadithCollection] = useState<HadithCollection | 'all'>('all');
@@ -628,6 +630,8 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.photoChipRow}
+            onScroll={(event) => onGlobalScroll(event.nativeEvent.contentOffset.y, 'worship-photo-scenes', true)}
+            scrollEventThrottle={16}
           >
             {SHARE_SCENES.map((scene) => (
               <ChoiceChip
@@ -879,7 +883,13 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
             reference: dailyQhd.dua.reference,
             disclosure: 'The same daily du’a shown on Mishkah Home.',
           })}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+            onScroll={(event) => onGlobalScroll(event.nativeEvent.contentOffset.y, 'worship-dua-categories', true)}
+            scrollEventThrottle={16}
+          >
             {DUA_CATEGORIES.map((category) => (
               <ChoiceChip key={category} label={categoryLabel(category)} selected={duaCategory === category} styles={styles} onPress={() => setDuaCategory(category)} />
             ))}
@@ -979,13 +989,20 @@ export function WorshipHub({ preferences, palette, date, dailyQhd: dailyQhdSelec
               onNotice={onNotice}
               query={libraryQuery}
               onQueryChange={setLibraryQuery}
+              onGlobalScroll={onGlobalScroll}
             />
           ) : (
             <>
               <Text style={styles.bodyText}>
                 Source-linked archive notes on Qur’anic topics, Adab, and food guidance. Summaries are educational, not fatwas.
               </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chipRow}
+                onScroll={(event) => onGlobalScroll(event.nativeEvent.contentOffset.y, 'worship-archive-categories', true)}
+                scrollEventThrottle={16}
+              >
                 {ARCHIVE_CATEGORIES.map((category) => (
                   <ChoiceChip
                     key={category}
