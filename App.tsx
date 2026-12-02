@@ -1141,7 +1141,20 @@ function AppContent() {
           ) : (
             <>
               <View style={styles.contextHeader}>
-                <Text style={styles.contextHeaderGlyph}>
+                {screen === 'Global' || screen === 'Fasting' || screen === 'Settings' ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Back to ${screen === 'Settings' ? 'Profile' : screen === 'Global' ? 'Prayer schedule' : 'Home'}`}
+                    onPress={() => setScreen(screen === 'Settings' ? 'More' : screen === 'Global' ? 'PrayerDetails' : 'Prayer')}
+                    style={styles.headerBackButton}
+                  >
+                    <Text style={styles.headerBackGlyph}>‹</Text>
+                  </Pressable>
+                ) : null}
+                <Text style={[
+                  styles.contextHeaderGlyph,
+                  (screen === 'Global' || screen === 'Fasting') && styles.moonFlipped,
+                ]}>
                   {screen === 'Worship' ? '▤' :
                   screen === 'Community' ? '◎' :
                       screen === 'Guide' ? '✦' :
@@ -1204,28 +1217,6 @@ function AppContent() {
                       <Text style={styles.headerActionLabel}>Settings</Text>
                     </Pressable>
                   </>
-                ) : null}
-                {screen === 'Settings' ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Back to profile"
-                    onPress={() => setScreen('More')}
-                    style={styles.headerActionButton}
-                  >
-                    <Text style={styles.headerActionGlyph}>‹</Text>
-                    <Text style={styles.headerActionLabel}>Profile</Text>
-                  </Pressable>
-                ) : null}
-                {screen === 'Global' ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Back to prayer schedule"
-                    onPress={() => setScreen('PrayerDetails')}
-                    style={styles.headerActionButton}
-                  >
-                    <Text style={styles.headerActionGlyph}>‹</Text>
-                    <Text style={styles.headerActionLabel}>Prayer</Text>
-                  </Pressable>
                 ) : null}
               </View>
             </>
@@ -1340,8 +1331,8 @@ function AppContent() {
                     >
                       <Text style={styles.photoCardEyebrow}>HADITH · {dailyQhd.hadith.reference}</Text>
                       <Text numberOfLines={2} style={styles.photoCardTitle}>{dailyQhd.hadith.title}</Text>
-                      {dailyQhd.hadith.arabicText ? (
-                        <Text style={styles.photoCardHadithArabic}>{dailyQhd.hadith.arabicText}</Text>
+                      {dailyQhd.hadith.arabic ? (
+                        <Text style={styles.photoCardHadithArabic}>{dailyQhd.hadith.arabic}</Text>
                       ) : null}
                       <Text numberOfLines={3} style={styles.photoCardBody}>{dailyQhd.hadith.summary}</Text>
                       <View style={styles.qhdActionRow}>
@@ -1611,7 +1602,7 @@ function AppContent() {
                     />
                     <View style={styles.softCardScrim} />
                     <View style={styles.photoSoftCardContent}>
-                      <Text style={styles.photoSoftCardSymbol}>☾</Text>
+                      <Text style={[styles.photoSoftCardSymbol, styles.moonFlipped]}>☾</Text>
                       <Text style={styles.photoSoftCardTitle}>A mindful fast</Text>
                       <Text style={styles.photoSoftCardBody}>Open your suhoor, iftar, and checklist routine ›</Text>
                     </View>
@@ -1924,7 +1915,7 @@ function AppContent() {
               ) : null}
               <View style={styles.routineCard}>
                 <View style={styles.routineIcon}>
-                  <Text style={styles.routineIconText}>☾</Text>
+                  <Text style={[styles.routineIconText, styles.moonFlipped]}>☾</Text>
                 </View>
                 <Text style={styles.routineEyebrow}>BEFORE FAJR</Text>
                 <Text style={styles.routineTitle}>Wake with a little room.</Text>
@@ -2094,7 +2085,6 @@ function AppContent() {
                   <Text style={styles.streakCount}>{syncState?.streak ?? 0}<Text style={styles.streakUnit}> days</Text></Text>
                 </View>
                 {([
-                  { id: 'extended-hadith', days: 7, label: 'Expanded Hadith collection' },
                   { id: 'premium-theme-collection', days: 14, label: 'Premium theme collection' },
                   { id: 'reciter-library', days: 21, label: 'Audio reciter library' },
                 ] as const).map((reward) => {
@@ -2146,7 +2136,9 @@ function AppContent() {
                 { title: 'Settings', detail: 'Appearance, prayer method, diagnostics', icon: '⚙', target: 'Settings' },
               ] as const).map((item) => (
                 <Pressable accessibilityRole="button" key={item.target} onPress={() => setScreen(item.target)} style={styles.moreListRow}>
-                  <View style={styles.moreListIcon}><Text style={styles.moreIconText}>{item.icon}</Text></View>
+                  <View style={styles.moreListIcon}>
+                    <Text style={[styles.moreIconText, item.icon === '☾' && styles.moonFlipped]}>{item.icon}</Text>
+                  </View>
                   <View style={styles.moreRowCopy}>
                     <Text style={styles.moreRowTitle}>{item.title}</Text>
                     <Text style={styles.moreRowDescription}>{item.detail}</Text>
@@ -2508,7 +2500,6 @@ function AppContent() {
             </View>
             <View style={styles.streakPanel}>
               {([
-                { id: 'extended-hadith', days: 7, label: 'Expanded Hadith collection' },
                 { id: 'premium-theme-collection', days: 14, label: 'Premium theme collection' },
                 { id: 'reciter-library', days: 21, label: 'Audio reciter library' },
               ] as const).map((reward) => {
@@ -2843,6 +2834,7 @@ function createStyles(colors: Palette) {
       includeFontPadding: false,
       fontWeight: '600',
     },
+    moonFlipped: { transform: [{ scaleX: -1 }] },
     contextHeaderTitle: { color: colors.ink, fontSize: 17, fontWeight: '700', letterSpacing: -0.2 },
     contextHeaderSubtitle: { color: colors.muted, fontSize: 10, lineHeight: 14, marginTop: 3 },
     brandLockup: { flexDirection: 'row', alignItems: 'center', gap: 11 },

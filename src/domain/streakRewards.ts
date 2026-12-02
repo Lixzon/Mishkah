@@ -6,7 +6,6 @@ export interface StreakReward {
 
 export const STREAK_REWARDS: readonly StreakReward[] = [
   { id: 'audio-reminders', days: 3, title: 'Audio reminders' },
-  { id: 'extended-hadith', days: 7, title: 'Bukhari and Muslim selections' },
   { id: 'premium-theme-collection', days: 14, title: 'Midnight theme' },
   { id: 'reciter-library', days: 21, title: 'Qur’an reciter library' },
 ];

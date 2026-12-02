@@ -4,6 +4,11 @@ import { EVENING_ADHKAR, HISN_AL_MUSLIM_DUAS, MORNING_ADHKAR, searchDuas } from 
 import { getDailyHadith, HADITH_COLLECTIONS, NAWAWI_FORTY, searchHadiths } from '../src/domain/hadith';
 import { NAMES_OF_ALLAH } from '../src/data/namesOfAllah';
 import {
+  createEmptyLibraryFavorites,
+  normalizeLibraryFavorites,
+  toggleLibraryFavorite,
+} from '../src/domain/libraryFavorites';
+import {
   incrementDhikrCount,
   makeCustomDhikr,
   nextTasbeehCount,
@@ -21,16 +26,16 @@ describe('offline worship library', () => {
     assert.ok(NAWAWI_FORTY.every((entry) => entry.reference.includes('Al-Nawawi 40')));
   });
 
-  it('includes the first ten Names of Allah for the Library grid', () => {
-    assert.equal(NAMES_OF_ALLAH.length, 10);
-    assert.deepEqual(NAMES_OF_ALLAH.map((name) => name.id), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  it('includes all 99 Names of Allah for the Library grid', () => {
+    assert.equal(NAMES_OF_ALLAH.length, 99);
+    assert.deepEqual(NAMES_OF_ALLAH.map((name) => name.id), Array.from({ length: 99 }, (_, index) => index + 1));
     assert.ok(NAMES_OF_ALLAH.every((name) => name.arabic && name.transliteration && name.meaning));
   });
 
   it('includes Arabic text for three daily Hadith examples', () => {
     for (const id of ['bukhari-mercy', 'nawawi-3', 'nawawi-15']) {
       const hadith = HADITH_COLLECTIONS.find((entry) => entry.id === id);
-      assert.match(hadith?.arabicText ?? '', /[\u0600-\u06FF]/u);
+      assert.match(hadith?.arabic ?? '', /[\u0600-\u06FF]/u);
     }
   });
 
@@ -48,7 +53,7 @@ describe('offline worship library', () => {
     assert.ok(getDailyHadith(date).reference.length > 0);
   });
 
-  it('keeps the free daily Hadith rotation in Nawawi and unlocks Sahih selections at seven days', () => {
+  it('keeps the daily Hadith rotation in Nawawi and makes Sahih collections available immediately', () => {
     const date = new Date('2026-11-06T09:00:00.000Z');
     assert.equal(getDailyHadith(date).collection, 'nawawi40');
     const extendedRotation = Array.from({ length: 48 }, (_, day) =>
@@ -56,9 +61,23 @@ describe('offline worship library', () => {
     );
     assert.ok(extendedRotation.some((entry) => entry.collection !== 'nawawi40'));
     assert.equal(computeUnlockedFeatures(6).includes('extended-hadith'), false);
-    assert.equal(computeUnlockedFeatures(7).includes('extended-hadith'), true);
+    assert.equal(computeUnlockedFeatures(7).includes('extended-hadith'), false);
+    assert.ok(searchHadiths('', 'bukhari').length > 0);
+    assert.ok(searchHadiths('', 'muslim').length > 0);
     assert.equal(computeUnlockedFeatures(14).includes('premium-theme-collection'), true);
     assert.equal(computeUnlockedFeatures(21).includes('reciter-library'), true);
+  });
+
+  it('normalizes and toggles saved Library favorites by category', () => {
+    const empty = createEmptyLibraryFavorites();
+    const selected = toggleLibraryFavorite(empty, 'hadiths', 'bukhari-mercy');
+    assert.deepEqual(selected.hadiths, ['bukhari-mercy']);
+    assert.deepEqual(toggleLibraryFavorite(selected, 'hadiths', 'bukhari-mercy').hadiths, []);
+    assert.deepEqual(toggleLibraryFavorite(empty, 'archives', 'story:adam').archives, ['story:adam']);
+    assert.deepEqual(
+      normalizeLibraryFavorites({ duas: ['dua-travel', 'dua-travel', 3], unknown: ['item'] }),
+      { hadiths: [], duas: ['dua-travel'], sayings: [], names: [], archives: [] },
+    );
   });
 
   it('provides complete matching morning and evening routine entries', () => {

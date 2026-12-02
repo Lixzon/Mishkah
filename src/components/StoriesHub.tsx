@@ -19,9 +19,12 @@ interface StoriesHubProps {
   query: string;
   onQueryChange: (query: string) => void;
   onGlobalScroll: GlobalScrollHandler;
+  isFavorite: (storyId: string) => boolean;
+  onFavorite: (storyId: string) => void;
+  favoriteDisabled: boolean;
 }
 
-export function StoriesHub({ palette, furqanBaseUrl, onNotice, query, onQueryChange, onGlobalScroll }: StoriesHubProps) {
+export function StoriesHub({ palette, furqanBaseUrl, onNotice, query, onQueryChange, onGlobalScroll, isFavorite, onFavorite, favoriteDisabled }: StoriesHubProps) {
   const [section, setSection] = useState<StorySectionId>('prophets');
   const [selected, setSelected] = useState<Story | null>(null);
   const styles = useMemo(() => createStyles(palette), [palette]);
@@ -70,27 +73,40 @@ export function StoriesHub({ palette, furqanBaseUrl, onNotice, query, onQueryCha
       </Text>
 
       {stories.map((story) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${story.title}. ${story.subtitle}`}
-          key={story.id}
-          onPress={() => setSelected(story)}
-          style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-        >
-          <View style={styles.cardNumber}>
-            <Text style={styles.cardNumberText}>
-              {story.section === 'prophets' || story.section === 'companions' ? story.order : '·'}
-            </Text>
-          </View>
-          <View style={styles.cardCopy}>
-            <Text style={styles.cardTitle}>{story.title}</Text>
-            <Text style={styles.cardSubtitle}>{story.subtitle}</Text>
-            <View style={styles.cardFooter}>
-              <Text style={styles.cardMeta}>{story.era ?? (story.hadithRefs?.[0] ?? 'Story')}</Text>
-              <Text style={styles.cardAction}>Read ›</Text>
+        <View key={story.id} style={styles.card}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${story.title}. ${story.subtitle}`}
+            onPress={() => setSelected(story)}
+            style={({ pressed }) => [styles.cardMain, pressed && styles.cardPressed]}
+          >
+            <View style={styles.cardNumber}>
+              <Text style={styles.cardNumberText}>
+                {story.section === 'prophets' || story.section === 'companions' ? story.order : '·'}
+              </Text>
             </View>
-          </View>
-        </Pressable>
+            <View style={styles.cardCopy}>
+              <Text style={styles.cardTitle}>{story.title}</Text>
+              <Text style={styles.cardSubtitle}>{story.subtitle}</Text>
+              <View style={styles.cardFooter}>
+                <Text style={styles.cardMeta}>{story.era ?? (story.hadithRefs?.[0] ?? 'Story')}</Text>
+                <Text style={styles.cardAction}>Read ›</Text>
+              </View>
+            </View>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${isFavorite(story.id) ? 'Remove' : 'Add'} ${story.title} ${isFavorite(story.id) ? 'from' : 'to'} favorites`}
+            accessibilityState={{ selected: isFavorite(story.id), disabled: favoriteDisabled }}
+            disabled={favoriteDisabled}
+            onPress={() => onFavorite(story.id)}
+            style={[styles.favoriteButton, favoriteDisabled && styles.favoriteButtonDisabled]}
+          >
+            <Text style={[styles.favoriteGlyph, isFavorite(story.id) && styles.favoriteGlyphActive]}>
+              {isFavorite(story.id) ? '♥' : '♡'}
+            </Text>
+          </Pressable>
+        </View>
       ))}
 
       {stories.length === 0 ? (
@@ -139,14 +155,15 @@ function createStyles(colors: WorshipPalette) {
     card: {
       flexDirection: 'row',
       alignItems: 'flex-start',
-      gap: 12,
-      padding: 14,
+      gap: 8,
+      padding: 10,
       marginBottom: 9,
       borderRadius: 18,
       borderWidth: 1,
       borderColor: colors.line,
       backgroundColor: colors.surface,
     },
+    cardMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'flex-start', gap: 12, padding: 4 },
     cardPressed: { opacity: 0.86, transform: [{ scale: 0.995 }] },
     cardNumber: {
       width: 30,
@@ -163,6 +180,10 @@ function createStyles(colors: WorshipPalette) {
     cardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 },
     cardMeta: { color: colors.muted, fontSize: 10 },
     cardAction: { color: colors.accent, fontSize: 11, fontWeight: '700' },
+    favoriteButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center', borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surfaceRaised },
+    favoriteButtonDisabled: { opacity: 0.5 },
+    favoriteGlyph: { color: colors.muted, fontSize: 19, lineHeight: 22 },
+    favoriteGlyphActive: { color: colors.gold },
     empty: {
       padding: 18,
       borderRadius: 16,
